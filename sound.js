@@ -146,6 +146,18 @@ const sound = (() => {
         tone(96,33,.28,.96,'sawtooth'); tone(104,28,.24,.82,'sawtooth',.04); break;
       case 'level': [523,659,784,1046].forEach((n,i)=>tone(n,n,.16,.28,'triangle',.06*i)); break;
       case 'buy': [988,1319].forEach((n,i)=>tone(n,n,.17,.25,'sine',.08*i)); break;
+      case 'supply': [622,932,622].forEach((n,i)=>tone(n,n,.11,.12,'triangle',i*.1)); break;
+      case 'coins': [1047,1568,2093].forEach((n,i)=>tone(n,n,.14,.21,'sine',i*.06)); break;
+      case 'evolve': [330,495,660,990,1320].forEach((n,i)=>tone(n,n*1.02,.17,.4,'triangle',i*.085)); break;
+      case 'overdrive': tone(160,1220,.15,.3,'sawtooth'); break;
+      case 'blades': noise(3700,930,.29,.32,0,'bandpass'); tone(930,310,.09,.21,'triangle'); break;
+      case 'plasma': tone(1500,290,.13,.23,'square'); tone(840,160,.11,.24,'triangle',.035); break;
+      case 'cluster': noise(560,70,.54,.31); tone(125,35,.32,.28,'triangle'); break;
+      case 'chain': noise(4100,880,.2,.13,0,'highpass'); tone(880,184,.08,.12,'sawtooth'); break;
+      case 'wave': noise(720,3900,.37,.29,0,'bandpass'); tone(190,520,.18,.2,'triangle'); break;
+      case 'flash': noise(9200,1800,.42,.18,0,'highpass'); tone(1850,420,.2,.16,'sine'); break;
+      case 'revive': [330,440,659,880].forEach((n,i)=>tone(n,n*1.04,.22,.32,'triangle',i*.06)); break;
+      case 'tesla': [245,490,735].forEach((n,i)=>tone(n,n*.5,.09,.36,'sawtooth',i*.04)); break;
       case 'med': [440,660,880].forEach((n,i)=>tone(n,n,.23,.24,'sine',.08*i)); break;
       case 'click': tone(660,830,.095,.08,'square'); break;
       case 'win': [220,330,440,523,660,880].forEach((n,i)=>tone(n,n,.19,.7,'triangle',i*.105)); break;

@@ -24,10 +24,13 @@
           <svg viewBox="0 0 20 20"><path d="M3 1h3v2h3v2h3v2h3v2h3v2h-3v2h-3v2H9v2H6v2H3z"/></svg>开始游戏
         </button>
         <div class="links">
+          <button id="archiveBtn" disabled>赤湾档案室</button>
+          <button id="rushBtn" disabled>首领连战</button>
+          <button id="dailyBtn" disabled>每日挑战</button>
+          <button id="classic" disabled>经典 30 关</button>
           <button id="guide">
             <svg viewBox="0 0 24 20"><path fill-rule="evenodd" d="M4 2h6v2h4V2h6v2h2v4h2v10h-4v-2h-2v-2H6v2H4v2H0V8h2V4h2z M6 5v2H4v2h2v2h2V9h2V7H8V5z M15 8v2h2V8z M18 5v2h2V5z"/></svg>操作说明
           </button>
-          <b></b>
           <button id="atlas">
             <svg viewBox="0 0 22 20"><path fill-rule="evenodd" d="M0 2h2V0h7v2h4V0h7v2h2v16h-9v2H9v-2H0z M2 2v13h6v1h2V4H8V2z M20 2h-6v2h-2v12h2v-1h6z M3 5h5v2H3z M3 9h5v2H3z M14 5h5v2h-5z M14 9h5v2h-5z"/></svg>海狗图鉴
           </button>
@@ -40,13 +43,21 @@
 
     <aside id="tools">
       <details id="settings">
-        <summary aria-label="震屏设置" title="震屏设置">
+        <summary aria-label="操作与震屏设置" title="操作与震屏设置">
           <svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 1h6v3l2 1 2-2 3 4-2 2v1h3v5h-3l-1 2 2 2-4 3-2-2v3H9v-3l-2-1-2 2-3-4 2-2H1v-5h3L5 8 3 6l4-3 2 2z M9 8h6v1h1v6h-1v1H9v-1H8V9h1z"/></svg>
         </summary>
-        <label for="shake">震屏强度 <output id="strength"></output>
+        <div class="settingsPanel">
+          <label for="touchMode">触控操作</label>
+          <select id="touchMode">
+            <option value="hybrid">混合自动 · 右摇杆接管</option>
+            <option value="manual">手动双摇杆</option>
+            <option value="single">单手自动 · 仅移动摇杆</option>
+          </select>
+          <label><input id="autoFire" type="checkbox"> 键鼠自动开火</label>
+          <label for="shake">震屏强度 <output id="strength"></output></label>
           <input id="shake" type="range" min="0" max="100" step="5" value="25">
           <small>调到 0 关闭震屏</small>
-        </label>
+        </div>
       </details>
       <button id="mute" aria-label="静音" title="静音 (M)">
         <svg viewBox="0 0 24 24">
@@ -69,6 +80,36 @@
     </aside>
 
     <section id="shade" hidden>
+      <article id="routes" hidden>
+        <header><div><small id="routeStamp"></small><h1></h1></div><b id="routeFrom"></b></header>
+        <svg id="harbor" viewBox="0 0 900 146" aria-hidden="true">
+          <defs><pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M0 26V0H26" fill="none" stroke="#86e7e5" opacity=".3"/></pattern></defs>
+          <rect width="900" height="146" fill="#102d40"/>
+          <path d="M0 0H900V53L852 72L782 67L754 24L737 29L749 78L730 81L718 38L688 46L696 77L672 87L659 49L608 58L550 21L512 34L493 27L459 43L412 39L380 60L365 32L295 38L271 58L230 49L220 76L199 73L206 42L175 32L157 72L138 68L142 32L82 49L68 79L0 91Z" stroke="#98cec0" stroke-width="2" fill="#336366"/>
+          <rect width="900" height="146" fill="url(#grid)"/>
+          <path d="M223 54Q272 120 450 110Q580 126 678 59" fill="none" stroke="#ffcd59" stroke-dasharray="10 7" stroke-width="4"/>
+          <g stroke="#ffe07d" fill="#cf3139" stroke-width="4"><circle cx="450" cy="110" r="8"/><circle cx="223" cy="54" r="10"/><circle cx="678" cy="59" r="10"/></g>
+          <g id="shipRoute" hidden>
+            <path d="M462 110Q622 142 763 112" fill="none" stroke="#52f5ff" stroke-width="4" stroke-dasharray="10 7"/>
+            <circle cx="774" cy="110" r="10" fill="#12253c" stroke="#52f5ff" stroke-width="4"/>
+            <text x="760" y="86" font-family="monospace" font-size="22" font-weight="bold" fill="#52f5ff">03</text>
+          </g>
+          <path fill="#f9f0cd" d="M850 21l13 47-13-10-13 10z"/>
+          <g fill="#fff2be" font-family="monospace" font-size="22" font-weight="bold"><text x="844" y="92">N</text><text x="205" y="108">01</text><text x="667" y="114">02</text><text x="394" y="77">CHIWAN</text></g>
+        </svg>
+        <div id="paths"></div>
+      </article>
+      <article id="selection" hidden>
+        <header><div><small>CHIWAN　/　1991.07.17</small><h1>选择录像带</h1></div><button id="backSelect">返回菜单</button></header>
+        <div id="runMods"></div>
+        <div id="tapes"></div>
+        <footer>三幕 · 十八关　 /　 点选录像带开始　 /　 数字键 1 — 5</footer>
+      </article>
+      <article id="archive" hidden>
+        <header><div><small>CHIWAN ARCHIVE　/　127 号铜牌：<b id="medalCount">0</b></small><h1>赤湾档案室</h1></div><button id="closeArchive">返回菜单</button></header>
+        <div id="archiveTabs"></div>
+        <div id="archiveBody"></div>
+      </article>
       <article id="info" hidden>
         <header><h1></h1><button class="close" title="返回 (Esc)" aria-label="返回">×</button></header>
         <div id="instructions">
@@ -80,11 +121,11 @@
             <div><kbd>M</kbd>声音开关</div><div><kbd>F</kbd>全屏</div>
           </div>
           <div class="controls touchControls">
-            <div><kbd>左摇杆</kbd>360° 灵活走位</div><div><kbd>右摇杆</kbd>拖动瞄准 · 自动连射</div>
+            <div><kbd>左摇杆</kbd>移动 · 默认自动射击</div><div><kbd>右摇杆</kbd>拖动接管 · 松开恢复</div>
             <div><kbd>冲刺键</kbd>闪避突进 · 短暂无敌</div><div><kbd>换弹键</kbd>手动换弹 · 备弹无限</div>
-            <div><kbd>切枪 / 武器栏</kbd>快速切换已购枪械</div><div><kbd>右上角 ⏸</kbd>暂停 · 震屏与声音</div>
+            <div><kbd>切枪 / 武器栏</kbd>快速切换随身武器</div><div><kbd>右上角 ⏸</kbd>暂停后点齿轮切换操作</div>
           </div>
-          <p class="hint">生存关坚持 30 或 60 秒。风机、声呐任务与首领战不限时。击杀赚金币，过关后强化属性、购买武器和部件。战术背带可增加携带上限。</p>
+          <p class="hint">录像带每幕 5 关生存与 1 场首领战。经典生存关 30 或 60 秒。暂停可查看已持有道具。击杀赚金币，过关后强化属性、购买武器和部件。战术背带可增加携带上限。</p>
         </div>
         <div id="bestiary" hidden></div>
       </article>
@@ -110,11 +151,14 @@
             </div>
             <div class="campHeader">角色属性 <strong id="slots"></strong></div>
             <div id="attributes"></div>
+            <div id="myItems" class="kit"></div>
+            <div id="synergy"></div>
             <div id="campHint"></div>
           </section>
           <section id="shop">
             <div class="campHeader"><b id="shopTitle">战地商店</b><div id="shopNav"></div></div>
             <div id="stock"></div>
+            <div id="recipe" role="status"></div>
           </section>
         </div>
         <button class="paint" id="depart"></button>
@@ -168,13 +212,17 @@
         <div id="eyebrow"></div>
         <h1></h1>
         <div id="result"></div>
-        <div id="loadout"></div>
+        <div id="loadout" class="kit"></div>
         <div id="statusNote"></div>
         <button class="paint" id="primary"></button>
+        <button class="minor" id="endlessBtn" hidden>留守海岸 · 无尽狂潮</button>
+        <button class="minor" id="copyDaily" hidden>复制每日战报</button>
         <button class="minor" id="retry">重新开始</button>
         <button class="minor" id="home">返回主菜单</button>
       </article>
     </section>
+    <div id="itemInfo" role="dialog" aria-label="道具详情" hidden></div>
+    <div id="receipt" role="status"></div>
     <div class="crt"></div>
   </main>
 
@@ -222,6 +270,8 @@
 
   <script src="sound.js"></script>
   <script src="game.js"></script>
+  <script src="campaign.js"></script>
+  <script src="meta.js"></script>
   <script src="render.js"></script>
   <script src="main.js"></script>
 </body>

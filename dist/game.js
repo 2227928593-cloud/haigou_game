@@ -2,25 +2,45 @@ const W = 1280, H = 720, TAU = 2*Math.PI;
 const mapScale=1.35, mapW=W*mapScale, mapH=H*mapScale;
 const pierEdge={left:83*mapScale,right:1197*mapScale,top:75*mapScale,bottom:629*mapScale};
 const clamp = (n,lo,hi)=>Math.max(lo,Math.min(hi,n));
-const rand = (lo,hi)=>lo+Math.random()*(hi-lo);
+let rng = ()=>Math.random();
+const rand = (lo,hi)=>lo+rng()*(hi-lo);
+const fxRand = (lo,hi)=>lo+Math.random()*(hi-lo);
+const getTalent = key=>typeof activeTalent==='function'?activeTalent(key):0;
+const getAlert = ()=>typeof currentAlert==='function'?currentAlert():0;
 const dist = (a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angle = (a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const pad = n=>String(n).padStart(2,'0');
 const keys = new Set();
 const aim = {x:860*mapScale,y:346*mapScale,held:false,click:false};
 const touchInput = {active:false,moveX:0,moveY:0,aiming:false,aimAngle:0,aimMag:0,firing:false};
+const controls = {touch:'hybrid',autoFire:false};
 let g, checkpoint, mode = 'menu';
 
-const guns = [
-  { name:'冲锋枪', mag:32, reload:1.03, gap:.084, damage:29, pellets:1, range:540, type:'ranged', scale:.38 },
-  { name:'霰弹枪', mag:6, reload:1.32, gap:.48, damage:24, pellets:11, range:370, type:'ranged', scale:.24 },
-  { name:'磁轨炮', mag:5, reload:1.5, gap:.54, damage:247, pellets:1, range:740, price:160, type:'ranged', scale:3 },
-  { name:'榴弹炮', mag:4, reload:1.56, gap:.56, damage:260, range:610, price:180, type:'ranged', scale:3 },
-  { name:'喷火器', mag:70, reload:1.25, gap:.07, damage:28, range:205, price:135, type:'element', scale:.6 },
-  { name:'破浪刀', mag:0, reload:0, gap:.34, damage:115, range:112, price:95, type:'melee', scale:2 },
-  { name:'哨戒炮台', mag:1, reload:5, gap:.36, damage:62, range:350, price:150, type:'engineering', scale:2.5 }
+const classicGuns = [
+  { name:'冲锋枪', tags:['速射'], mag:32, reload:1.03, gap:.084, damage:29, pellets:1, range:540, type:'ranged', scale:.38 },
+  { name:'霰弹枪', tags:['重火'], mag:6, reload:1.32, gap:.48, damage:24, pellets:11, range:370, type:'ranged', scale:.24 },
+  { name:'磁轨炮', tags:['重火'], mag:5, reload:1.5, gap:.54, damage:247, pellets:1, range:740, price:160, type:'ranged', scale:3 },
+  { name:'榴弹炮', tags:['重火'], mag:4, reload:1.56, gap:.56, damage:260, range:610, price:180, type:'ranged', scale:3 },
+  { name:'喷火器', tags:['元素'], mag:70, reload:1.25, gap:.07, damage:28, range:205, price:135, type:'element', scale:.6 },
+  { name:'破浪刀', tags:['近战'], mag:0, reload:0, gap:.34, damage:115, range:112, price:95, type:'melee', scale:2 },
+  { name:'哨戒炮台', tags:['工程'], mag:1, reload:5, gap:.36, damage:62, range:350, price:150, type:'engineering', scale:2.5 }
 ];
-const rewards = [
+const tapeGuns=classicGuns.concat([
+  {name:'冻鱼重锤',tags:['近战','重火'],mag:0,reload:0,gap:.58,damage:165,range:124,price:115,type:'melee',scale:2.6},
+  {name:'鱼叉链矛',tags:['近战','速射'],mag:0,reload:0,gap:.30,damage:98,range:178,price:110,type:'melee',scale:1.8},
+  {name:'电弧步枪',tags:['元素','速射'],mag:24,reload:1.25,gap:.16,damage:42,range:460,price:145,type:'element',scale:.85},
+  {name:'液氮喷枪',tags:['元素','重火'],mag:50,reload:1.35,gap:.08,damage:22,range:235,price:140,type:'element',scale:.55},
+  {name:'巡航无人机',tags:['工程','速射'],mag:1,reload:6,gap:.45,damage:48,range:420,price:165,type:'engineering',scale:2}
+]);
+let guns=classicGuns;
+const device=id=>guns[id]?.type==='engineering';
+const melee=id=>guns[id]?.type==='melee';
+function activeSynergies() {
+  const counts={};
+  for (const id of g.armory) for (const tag of guns[id].tags) counts[tag]=(counts[tag]||0)+1;
+  return counts;
+}
+const classicItems = [
   ['mag','扩容弹匣','枪械弹匣容量 +50%，立即补满弹药。'],
   ['vest','防弹背心','受到的伤害降低 30%，包括冲撞和爆炸。'],
   ['hollow','空尖弹','手持武器伤害 +25%，也强化霰弹近身冲击。'],
@@ -29,6 +49,13 @@ const rewards = [
   ['saw','环身飞锯','两片飞锯环绕身体，每次切中造成 75 伤害。'],
   ['slot','战术背带','携带上限 +1。可在整备时装备库存武器。']
 ];
+const tapeItems=classicItems.concat([
+  ['magnet','磁力手套','自动吸取 160 范围内的医疗包。'],
+  ['capacitor','过载电容','异常持续时间 +50%。异常目标死亡时向周围 90 范围放电，造成 60 伤害。'],
+  ['knee','重型护膝','冲刺撞击造成 90 伤害与击退。一次冲刺对同一敌人只触发一次。'],
+  ['contract','黑市契约','商店刷新半价。之后每次购买商品或部件消耗 3 生命，至少保留 1 点。']
+]);
+let rewards=classicItems;
 const attributes = {
   // 名称、基础增量、单位、效果、像素图标路径
   hp:['最大生命值',12,'','提高生命上限，同时恢复等量生命。','M9 4h6v5h5v6h-5v5H9v-5H4V9h5z'],
@@ -50,16 +77,17 @@ const attributes = {
 };
 const limits={dodge:60,crit:100,steal:100};
 const grades=['普通','稀有','史诗'];
+const hpBase=()=>80+(g?.route?.hero==='zhuang'?25:g?.route?.hero==='zhou'?-25:0)+getTalent('blood')*5+(g?.dailyHpMod||0);
 const displayStat=(key,value=g.p.stats[key])=>
-  (key==='hp'?80+value:value)+attributes[key][2];
+  (key==='hp'?Math.max(20,hpBase()+value):value)+attributes[key][2];
 function rollGrade() {
-  const r=Math.random(), benefit=Math.min(.5,g.p.stats.luck*.004);
+  const r=rng(), benefit=Math.min(.5,g.p.stats.luck*.004);
   return r<.05+benefit*.42?2:r<.30+benefit?1:0;
 }
 function rollStats(exclude=[]) {
   const pool=Object.keys(attributes).filter(k=>!exclude.includes(k) && g.p.stats[k]<(limits[k]??Infinity));
   return Array.from({length:3},()=>{
-    const key=pool.splice(Math.floor(Math.random()*pool.length),1)[0],grade=rollGrade();
+    const key=pool.splice(Math.floor(rng()*pool.length),1)[0],grade=rollGrade();
     const gain=Math.round(attributes[key][1]*[1,1.5,2][grade]);
     return {key,grade,gain:Math.min(gain,(limits[key]??Infinity)-g.p.stats[key])};
   });
@@ -79,7 +107,7 @@ function takeStat(i) {
   g.p.pending--; g.options=[];
   sound.fx('med'); return true;
 }
-const buffPrices=[95,160,140,125,145,180,90,120,120,120];
+const buffPrices=[95,160,140,125,145,180,90,95,145,120,110];
 const clearDuration=1.6, bossClearDuration=1.48;
 const coldRewards = [
   ['shatter','碎冰弹头','对冻结的敌人和破甲后的叩门者，伤害提高 35%。',2],
@@ -92,40 +120,84 @@ const labRewards = [
   ['echo','回声护盾','每次激活声呐获得 25 点护盾，上限 50。','armor']
 ];
 const has = key=>g.perk?.[0]===key || g.picks.some(i=>rewards[i][0]===key);
+function heldItems() {
+  const list=g.picks.map(i=>({item:rewards[i],source:g.sources[rewards[i][0]]||'战地商店',count:1}));
+  if (g.slots>2) {
+    const free=g.sources.slot||0;
+    list.push({item:rewards[6],count:g.slots-2,source:free?(free===g.slots-2?'事件奖励':'商店与事件奖励'):'战地商店'});
+  }
+  if (g.route?.hero==='sheng') list.push({item:decoyItem,count:1,source:'阿声自带',personal:true});
+  if (g.route?.hero==='zhuang' && typeof zhuangItem!=='undefined') list.push({item:zhuangItem,count:1,source:'大壮自带',personal:true});
+  if (g.route?.hero==='zhou' && typeof zhouItem!=='undefined') list.push({item:zhouItem,count:1,source:'周记者自带',personal:true});
+  if (g.perk) list.push({item:g.perk,count:1,region:true,source:g.stage===researchLab?'区域赠送':'战地商店'});
+  return list;
+}
+const evoRecipes=[
+  {buff:'mag',name:'暴风火神炮',effect:'连射 1.5 秒后射速 +45%、穿透 +1、移速 −10%'},
+  {buff:'saw',name:'锯齿风暴',effect:'每发附带 3 片锯刃，碰墙反弹一次'},
+  {buff:'hollow',name:'裂解磁轨',effect:'贯穿击杀向两侧释放电浆射线'},
+  {buff:'vest',name:'集束迫击炮',effect:'落点散出 4 枚子弹药，0.45 秒后爆炸'},
+  {buff:'bolt',name:'等离子烈焰',effect:'每命中 4 次放出闪电链，烧毁酸液弹'},
+  {buff:'leech',name:'赤潮斩',effect:'第三刀发射贯穿剑气，命中回复 4 生命'},
+  {buff:'bolt',name:'特斯拉链塔',effect:'部署双塔，冲刺落点连通电链 2.5 秒'}
+];
+const gunName=id=>g.evolved.includes(id)?evoRecipes[id].name:guns[id].name;
+const maxParts=(id,power=g.parts[id].power)=>Object.keys(partNames(id)).every(
+  key=>(key==='power'?power:g.parts[id][key])===upgradePrices.length);
+const canEvolve=id=>evoRecipes[id] && g.owned.includes(id) && !g.evolved.includes(id) &&
+  maxParts(id) && has(evoRecipes[id].buff);
+const overdrive=()=>g.p.spin>=1.5;
 const xpNeeded = ()=>80+(g.p.level-1)*32;
-const maxHP = ()=>80+g.p.stats.hp;
-const moveSpeed = ()=>208*(1+g.p.stats.speed/100);
-const reloadTime = id=>guns[id].reload;
+const maxHP = ()=>Math.max(20,hpBase()+g.p.stats.hp);
+const moveSpeed = ()=>208*(1+g.p.stats.speed/100)*(overdrive()?.9:1)*(g.p.hasteUntil>g.time?1.25:1)*(g.rain?1.2:1);
+const reloadTime = id=>{
+  const rapid=activeSynergies()['速射']||0;
+  return guns[id].reload*(device(id)?(g.route?.hero==='lin'?.8:1):rapid>=4?.65:rapid>=2?.8:1);
+};
 const gunPower = (id,level=g.parts[id].power)=>(1+level*.2)*
-  (id===6?1:(.85+g.p.stats.power/100)*(has('hollow')?1.25:1));
+  (device(id)?1:(g.route?.hero==='lin'?.7:1)*(.85+g.p.stats.power/100)*(has('hollow')?1.25:1));
 const gunDamage = (id,level=g.parts[id].power)=>
-  Math.round((guns[id].damage+guns[id].scale*g.p.stats[guns[id].type])*gunPower(id,level));
+  Math.round((guns[id].damage+guns[id].scale*g.p.stats[guns[id].type]*(device(id) && g.route?.hero==='lin'?1.4:1))*gunPower(id,level)*(maxParts(id,level)?1.1:1));
 const reach = (id,level=g.parts[id].scope)=>Math.round(guns[id].range*(1+level*.2))+g.p.stats.range;
-const shotGap = (id,level=g.parts[id].rate)=>guns[id].gap/((1+level*.12)*(id===6?1:.92+g.p.stats.haste/100));
-const capacity = (id,level=g.parts[id].mag)=>id===6?1:Math.ceil(guns[id].mag*(100+25*level)*(has('mag')?1.5:1)/100);
-const partNames = id=>id===5?{scope:'刀身',power:'刀锋',rate:'刀柄'}:
+const shotGap = (id,level=g.parts[id].rate)=>guns[id].gap/((1+level*.12)*(device(id)?1:.92+g.p.stats.haste/100)*(id===0 && overdrive()?1.45:1));
+const capacity = (id,level=g.parts[id].mag)=>device(id)?1:Math.ceil(guns[id].mag*(100+25*level)*(has('mag')?1.5:1)*(g.route?.hero==='sheng'?.6:1)/100);
+const partNames = id=>id===7?{scope:'锤柄',power:'锤头',rate:'握把'}:
+  id===8?{scope:'链条',power:'矛尖',rate:'绞盘'}:
+  id===11?{scope:'追踪器',power:'弹头',rate:'发射架'}:
+  id===5?{scope:'刀身',power:'刀锋',rate:'刀柄'}:
   id===6?{scope:'传感器',power:'炮管',rate:'供弹器'}:
   {scope:id===4?'喷嘴':'瞄准镜',power:'枪管',rate:'扳机',mag:'弹匣'};
 const upgradePrices=[45,80,125];
-const finalWave = ()=>g.wave===g.stage.waves.length;
-const roundIndex = ()=>g.stage.offset+g.wave;
-const timeLimit = ()=>finalWave() || (g.stage!==dock && g.wave<2)?0:g.wave<4?30:60;
-const stockTypes=guns.length+buffPrices.length;
+const bossWave=()=>g.route?5:g.stage.waves.length;
+const finalWave = ()=>g.rush?true:g.endless?(g.endlessWave>0 && g.endlessWave%5===0):g.wave===bossWave();
+const bossName=()=>!g.rush && g.route?.act===0 && g.stage===researchLab?'领鸣者先遣':g.rain?'狂暴海狗王':g.stage.bossName;
+const missionName=()=>g.rush?'首领连战 · '+bossName():g.endless?(finalWave()?'无尽首领 · '+bossName():'无尽第 '+(18+g.endlessWave)+' 波'):finalWave()?bossName():g.node && g.node!=='standard'?nodeEvents[g.node][0]:g.stage.missions[g.wave%g.stage.missions.length];
+const waveLabel=()=>g.endless?'第 '+(18+g.endlessWave)+' 波':g.rush?'连战 '+(g.rushIndex+1)+'/4':'第 '+(g.wave+1)+' 关';
+const roundIndex = ()=>g.endless?18+g.endlessWave:g.rush?6+g.wave*5:(g.route?g.route.act*6:g.stage.offset)+g.wave;
+const variantRound = ()=>roundIndex()+(getAlert()>=2?4:0);
+const timeLimit = ()=>finalWave()?0:g.endless?35:g.node==='warehouse'?20:g.route?40:g.stage!==dock && g.wave<2?0:g.wave<4?30:60;
+let stockTypes=guns.length+rewards.length+coldRewards.length;
 const reserveStats=Object.keys(attributes).filter(key=>!limits[key]);
+let blueprintStart=stockTypes+reserveStats.length;
 const shopPrice = (id,part)=>{
+  if (id===null || id===undefined) return;
+  if (id>=blueprintStart) return !part && canEvolve(id-blueprintStart)?80:undefined;
   let price;
   if (reserveStats[id-stockTypes]) price=180;
   else if (id>=guns.length) {
     const i=id-guns.length;
-    if (i===6?g.slots>=5:i>=7?(g.stage!==coldStore || g.perk):g.picks.includes(i)) return;
-    price=buffPrices[i];
+    if (i===6?g.slots>=5:i>=rewards.length?(g.stage!==coldStore || g.perk):g.picks.includes(i)) return;
+    price=i>=rewards.length?120:buffPrices[i];
   } else if (part) {
     if (!g.owned.includes(id) || !Object.hasOwn(partNames(id),part)) return;
     price=upgradePrices[g.parts[id][part]];
-  } else if (!g.owned.includes(id)) price=guns[id]?.price;
+  } else if (!g.owned.includes(id)) {
+    if (g.route?.hero==='zhuang' && !melee(id)) return;
+    price=guns[id]?.price??(g.route?[95,110][id]:undefined);
+  }
   return price===undefined?undefined:Math.round(price*[1,.9,.8][g.deals[id]||0]);
 };
-const dashDelay = ()=>has('bolt')?.9:1.38;
+const dashDelay = ()=>(has('bolt')?.9:1.38)*(g.route?.hero==='zhou'?.75:1)*(g.dailyDash||1);
 const breeds = [
   // Name, field notes, health, speed, radius, bite, score
   ['灰背','成群围咬，后期从侧面包抄。',52,78,22,10,100],
@@ -141,7 +213,9 @@ const breeds = [
   ['钩爪','绕侧扑击。冷库开始会折返再扑。',95,128,23,14,200],
   ['裂晶','冰弹会在空中分裂，利用木箱挡弹。',230,76,27,15,350],
   ['噪鳍','干扰声呐台。优先击杀解除干扰。',320,105,27,19,480],
-  ['首领 · 领鸣者','长鸣时启动声呐，打断召唤并集火。',14000,92,64,32,15000]
+  ['首领 · 领鸣者','长鸣时启动声呐，打断召唤并集火。',14000,92,64,32,15000],
+  ['首领 · 装卸长','诱导冲锋撞上油罐车破甲，半血后留意铁链横扫。',8300,94,57,26,9800],
+  ['首领 · 母体 000 号','巨浪共振、声频环幕、潜袭召唤。半血加速巨浪。',18500,96,66,34,20000]
 ];
 // Older patterns use single digits. Keep numeric IDs intact in every packed group.
 function packRound(pattern,n,boss=false) {
@@ -194,29 +268,41 @@ const researchLab = {
 };
 const fanX=[344*mapScale,936*mapScale], fanY=130*mapScale;
 const laneRadius=73*mapScale, steelRadius=100*mapScale;
-const pendingFan=()=>g.stage===coldStore && g.wave<fanX.length && g.fans===g.wave;
+const fanRange=()=>laneRadius*(g.fanBoost?1.3:1);
+const pendingFan=()=>!g.rush && g.stage===coldStore && g.wave<fanX.length && g.fans===g.wave;
 
-function newGame(saved) {
+function newGame(saved,route=saved?.route) {
+  rng=route?.daily && typeof mulberry32==='function'?mulberry32((route.daily.seed+route.act*10007)>>>0):()=>Math.random();
+  guns=route?tapeGuns:classicGuns;
+  rewards=route?tapeItems:classicItems;
+  stockTypes=guns.length+rewards.length+coldRewards.length;
+  blueprintStart=stockTypes+reserveStats.length;
   const p = {x:mapW/2,y:mapH/2,r:16,hp:80,a:0,gun:0,ammo:guns.map(w=>w.mag),reload:0,cool:0,
     level:1,xp:0,coins:0,pending:0,stats:Object.fromEntries(Object.keys(attributes).map(key=>[key,0])),
     walk:0,moving:false,inv:0,dash:0,dashCd:0,recoil:0,flash:0,hit:0,kill:false};
-  g = { p, stage:dock, fans:0, time:0, score:0,kills:0, combo:0,maxCombo:0,chain:0, wave:0,group:0,wait:1,clear:0,
+  g = { p, route, stage:dock, fans:0, time:0, score:0,kills:0, combo:0,maxCombo:0,chain:0, wave:0,group:0,wait:1,clear:0,
     mobs:[],props:[],shots:[],kits:[],bits:[],effects:[],lines:[],texts:[],grenades:[],
-    slots:2, owned:[0,1], armory:[0,1], deals:[], stock:[null,null,null,null], locks:[], shopRolls:0, parts:guns.map(()=>({scope:0,power:0,rate:0,mag:0})),picks:[],
+    blades:[],bomblets:[],turrets:[],drones:[],missiles:[],rapidShots:0,slashes:0,flameHits:0,sources:{},
+    slots:2, owned:[0,1], armory:[0,1], evolved:[], deals:[], stock:[null,null,null,null], locks:[], shopRolls:0, parts:guns.map(()=>({scope:0,power:0,rate:0,mag:0})),picks:[],
     leech:0,regen:0,levelFlash:0,coinFlash:0,harvest:0,roundKills:0,elapsed:0,
+    evidence:0,audioKey:false,bossKills:0,bonusMedals:0,paidMedals:0,milestoneMedals:0,defibUsed:false,metaSettled:false,
+    alert:route?.alert??0,rawMode:!!route?.rawMode,endless:false,endlessWave:0,rush:false,daily:route?.daily||null,waveHaz:null,
     shake:0,freeze:0,hurt:0,light:0,finish:0,banner:'07 号码头',sub:'免疫的海狗上岸吃人了。守住码头！',bannerTime:2.8 };
   if (saved) {
     const {player,stageId,...run}=structuredClone(saved);
-    g.stage=stageId==='lab'?researchLab:coldStore;
+    if (!route) g.stage=stageId==='lab'?researchLab:coldStore;
     Object.assign(g,run);
     Object.assign(p,player);
+    g.defibUsed=false;
+    g.metaSettled=false;
     p.hp=maxHP(); p.y=mapH*.67;
     p.ammo=guns.map((_,i)=>capacity(i));
-    if (g.stage===researchLab) {
+    if (!route && g.stage===researchLab) {
       resetSonar();
       message(g.stage.name,'进入左侧 A 台，诱敌聚集后开火',2.4);
-    } else message(g.stage.name,'恢复排风系统，救出幸存者',2.4);
+    } else if (!route) message(g.stage.name,'恢复排风系统，救出幸存者',2.4);
   } else checkpoint=null;
+  if (route) configureAct(!saved);
   for (const [x,y,id] of g.stage.props) {
     const drum=id===6;
     g.props.push({x:x*mapScale,y:y*mapScale,id,r:drum?18:28,hp:drum?25:82,flash:0});
@@ -226,9 +312,9 @@ function newGame(saved) {
 
 function saveChapter(stageId) {
   const {level,xp,coins,stats,gun}=g.p;
-  const {slots,owned,armory,parts,picks,score,kills,maxCombo,stock,locks,deals}=g;
-  checkpoint=structuredClone({stageId,player:{level,xp,coins,stats,gun},slots,owned,armory,parts,picks,score,kills,maxCombo,stock,locks,deals});
-  if (stageId==='lab') {
+  const {slots,owned,armory,evolved,parts,picks,score,kills,maxCombo,stock,locks,deals,evidence,audioKey,bossKills,bonusMedals,paidMedals,milestoneMedals,alert,rawMode,dailyHpMod,dailyRollDouble,dailyDash,dailyHpScale,dailyHalfMed,dailyGold,dailyAlertFloor}=g;
+  checkpoint=structuredClone({route:g.route,stageId,player:{level,xp,coins,stats,gun},slots,owned,armory,evolved,parts,picks,sources:g.sources,score,kills,maxCombo,stock,locks,deals,evidence,audioKey,bossKills,bonusMedals,paidMedals,milestoneMedals,alert,rawMode,dailyHpMod,dailyRollDouble,dailyDash,dailyHpScale,dailyHalfMed,dailyGold,dailyAlertFloor});
+  if (stageId==='lab' || g.route) {
     const keep=id=>id<guns.length+rewards.length || id>=stockTypes;
     checkpoint.stock=stock.map(id=>keep(id)?id:null);
     checkpoint.locks=locks.filter(keep);
@@ -245,8 +331,10 @@ function enterGroup(group,fromSide) {
   let flank;
   for (const type of group) {
     const kind=Number(type), [, ,health,pace,r,bite,value]=breeds[kind];
-    const n=roundIndex(), hp=Math.round(health*(1+n*(kind===g.stage.boss?.035:.068)));
-    const speed=pace*(1+n*.018), dmg=bite+n;
+    const n=roundIndex(), al=getAlert(), isBoss=kind===g.stage.boss || (g.endless && [7,9,13,14,15].includes(kind));
+    const baseHp=g.route && isBoss && !g.endless && !g.rush?actBossHP():Math.round(health*(1+n*(isBoss?.045:.068)));
+    const hp=Math.round(baseHp*(al>=1?1.15:1)*(g.dailyHpScale||1));
+    const speed=pace*(1+n*.018)*(al>=1?1.08:1), dmg=bite+n;
     let x,y;
     for (let tries=0; tries<32; tries++) {
       const adjacent=flank && tries<14;
@@ -261,20 +349,24 @@ function enterGroup(group,fromSide) {
         break;
       }
     }
-    const boss=kind===g.stage.boss;
+    const boss=isBoss;
+    if (kind===14 || kind===15) { x=mapW/2; y=pierEdge.top+r; }
     if (kind===9 || kind===13) { x=mapW*(kind===9?.65:.5); y=pierEdge.top+r; }
-    g.mobs.push({kind,x,y,r,hp,max:hp,speed,dmg,value,boss,armor:kind===9,entry:boss?1.08:.65,age:rand(0,6),
+    g.mobs.push({kind,x,y,r,hp,max:hp,speed,dmg,value,boss,armor:kind===9 || kind===14,entry:boss?1.08:.65,age:rand(0,6),
       vx:0,vy:0,flash:0,stun:0,cool:rand(.65,1.2),wind:0,rush:0,move:'',a:0,
-      face:x<g.p.x?1:-1,side:Math.random()<.5?-1:1,action:0,rage:false});
+      face:x<g.p.x?1:-1,side:rng()<.5?-1:1,action:0,rage:false});
     if (kind===6) { message('精英来袭','金刺   /   冲撞后当心尖刺'); sound.fx('roar'); }
-    if (boss) { g.boss=g.mobs.at(-1); sound.fx('roar'); }
+    if (boss) {
+      if (!g.boss || kind===g.stage.boss) g.boss=g.mobs.at(-1);
+      sound.fx('roar');
+    }
   }
 }
 
 function nextWave(dt) {
   if (finalWave()) {
     if (g.boss) {
-      if (g.group<g.stage.guards.length && (g.wait-=dt)<=0) {
+      if (!g.rain && g.group<g.stage.guards.length && (g.wait-=dt)<=0) {
         enterGroup(g.stage.guards[g.group++]);
         g.wait=2.35-roundIndex()*.035;
       }
@@ -287,6 +379,8 @@ function nextWave(dt) {
     }
     if (g.wait<=0) {
       enterGroup([g.stage.boss]);
+      if (g.endless && g.endlessWave>=15) enterGroup([g.stage.boss===7?14:7]);
+      if (g.rain) { g.boss.rage=true; enterGroup([8,8]); }
       g.wait=2.4;
       if (g.stage===coldStore) {
         kick(12); sound.fx('shatter');
@@ -295,22 +389,38 @@ function nextWave(dt) {
     }
     return;
   }
-  const groups=g.stage.waves[g.wave], limit=timeLimit();
-  if (g.group && (pendingFan() || pendingSonar())) return;
-  if (limit) g.elapsed=Math.min(limit,g.elapsed+dt);
+  const groups=g.route?g.groups:g.stage.waves[g.wave], limit=timeLimit();
+  if (g.group && !g.route && (pendingFan() || pendingSonar())) return;
+  if (limit) {
+    const before=g.elapsed;
+    g.elapsed=Math.min(limit,g.elapsed+dt);
+    const courier=g.node==='warehouse';
+    if (courier?before===0:roundIndex()<4 && before<8 && g.elapsed>=8) {
+      enterGroup([0]);
+      const hp=Math.round(90*(1+roundIndex()*.068));
+      Object.assign(g.mobs.at(-1),{supply:true,hp,max:hp,speed:145,dmg:0,entry:0});
+      sound.fx('supply');
+      message('物资海狗',(courier?'20':'12')+' 秒内击杀 · 额外 30 金币',1.4);
+    }
+    if (roundIndex()<4 && before<20 && g.elapsed>=20) g.mobs=g.mobs.filter(e=>!e.supply);
+  }
+  if (g.route && g.elapsed>=limit && (pendingFan() || pendingSonar())) return;
   if (limit?g.elapsed<limit:g.group<groups.length) {
+    if (g.node==='warehouse') return;
     g.wait-=dt;
     const lab=g.stage===researchLab, group=groups[g.group % groups.length];
-    if (g.wait<=0 && (lab?g.mobs.length+group.length<=55:g.mobs.length<18+roundIndex()*2)) {
+    const count=g.mobs.length-Number(roundIndex()<4 && g.mobs.some(e=>e.supply));
+    if (g.wait<=0 && (lab?count+group.length<=55:count<18+roundIndex()*2)) {
       enterGroup(group);
       g.group++;
-      g.wait=!limit?1.9:!lab?3.2-.055*roundIndex():g.wave<4?2.3:g.wave<7?2.1:2;
+      g.wait=g.route?(3.1-.06*roundIndex())/(g.node==='surge'?1.3:g.node==='elite'?1.25:1):!limit?1.9:!lab?3.2-.055*roundIndex():g.wave<4?2.3:g.wave<7?2.1:2;
     }
   } else if (limit || !g.mobs.length) {
     if (!g.clear) {
       g.clear=clearDuration;
       g.mobs.length=0;
       g.shots.length=0; g.grenades.length=0;
+      g.blades.length=g.bomblets.length=0; g.tesla=null;
       dropMed(mapW/2,mapH/2);
       collectHarvest();
       g.bannerTime=0;
@@ -324,7 +434,11 @@ function nextWave(dt) {
 function earn(e) {
   g.roundKills++;
   const coins=e.boss?Math.ceil(e.value/20):2+Math.floor(e.value/100);
-  addIncome(coins,Math.round(e.value/(e.boss?10:18)));
+  addIncome(Math.round(coins*(g.route?.area==='cargo'?1.25:1))+(e.supply?30:0),Math.round(e.value/(e.boss?10:18)));
+  if (e.supply) {
+    pop(e.x,e.y-50,'物资 +30 金','#ffda48',23);
+    sound.fx('coins');
+  }
 }
 function collectHarvest() {
   g.harvest=Math.min(g.roundKills,g.p.stats.harvest);
@@ -332,7 +446,7 @@ function collectHarvest() {
 }
 function addIncome(coins,xp) {
   const p=g.p;
-  p.coins+=coins; p.xp+=xp; g.coinFlash=.22;
+  p.coins+=Math.round(coins*(g.rain?1.2:1)*(g.node==='surge'?2:1)*(g.dailyGold||1)); p.xp+=xp; g.coinFlash=.22;
   while (p.xp>=xpNeeded()) {
     p.xp-=xpNeeded();
     p.level++; p.pending++;
@@ -342,6 +456,7 @@ function addIncome(coins,xp) {
 }
 function changeLoadout(id) {
   if (mode!=='camp' || !g.owned.includes(id)) return;
+  if (g.route?.hero==='zhuang' && !melee(id)) return;
   const index=g.armory.indexOf(id);
   if (index>=0) {
     if (g.armory.length===1) return;
@@ -353,6 +468,7 @@ function changeLoadout(id) {
   }
 }
 function grantGun(id) {
+  if (g.route?.hero==='zhuang' && !melee(id)) return;
   if (!g.owned.includes(id)) {
     g.owned.push(id);
     if (g.armory.length<g.slots) {
@@ -361,7 +477,8 @@ function grantGun(id) {
   }
   g.p.ammo[id]=capacity(id);
 }
-const shopRollPrice=()=>10+5*g.shopRolls;
+const shopRollPrice=()=>!g.shopRolls && (g.route?.hero==='chen' || g.freeRefresh || getTalent('shelf')>=2)?0:Math.ceil((10+(getAlert()>=2?7:5)*(g.dailyRollDouble?2:1)*g.shopRolls)*(has('contract')?.5:1)*(getTalent('shelf')>=1?.75:1));
+const bloodPrice=()=>has('contract')?3:0;
 function shopPool() {
   const pool=Array.from({length:stockTypes},(_,id)=>id).filter(id=>shopPrice(id)!==undefined);
   if (pool.length<4) pool.push(...reserveStats.map((_,i)=>stockTypes+i));
@@ -383,12 +500,20 @@ function rollShop(refresh=false) {
     sound.fx('buy');
   } else {
     g.shopRolls=0;
-    for (const id of g.owned) g.deals[id]=rollGrade();
+    for (const id of g.owned) {
+      const favored=g.route && (g.stage===cargo && guns[id].tags.some(t=>t==='重火' || t==='近战') || g.stage===coldStore && device(id));
+      g.deals[id]=favored && rng()<(g.stage===cargo?.35:.3)?1:rollGrade();
+    }
+    g.locks=g.locks.filter(id=>shopPrice(id)!==undefined);
   }
   const pool=shopPool().filter(id=>!g.locks.includes(id));
   const next=g.stock.map(id=>g.locks.includes(id)?id:null);
   const open=next.flatMap((id,i)=>id===null?[i]:[]);
-  const draw=list=>list.splice(Math.floor(Math.random()*list.length),1)[0];
+  if (!refresh && open.length && !next.some(id=>id>=blueprintStart)) {
+    const id=[g.p.gun,...g.armory,...guns.keys()].find(canEvolve);
+    if (id!==undefined) next[open.shift()]=blueprintStart+id;
+  }
+  const draw=list=>list.splice(Math.floor(rng()*list.length),1)[0];
   while (open.length && pool.length) {
     // Prefer unseen stock, then fill any missing category when possible.
     const unseen=pool.filter(id=>!g.stock.includes(id));
@@ -398,28 +523,40 @@ function rollShop(refresh=false) {
     const choices=missing.length?missing:available;
     const fresh=choices.filter(id=>!g.stock.includes(id));
     const options=fresh.length?fresh:choices;
-    const id=options[Math.floor(Math.random()*options.length)];
+    const id=g.route?weightedStock(options):options[Math.floor(rng()*options.length)];
     pool.splice(pool.indexOf(id),1);
     next[draw(open)]=id;
-    g.deals[id]=rollGrade();
+    g.deals[id]=g.freeRefresh && id<guns.length?Math.max(1,rollGrade()):rollGrade();
   }
   g.stock=next;
+}
+function grantItem(i,source) {
+  if (i===6) {
+    g.slots++;
+    if (source) g.sources.slot=(g.sources.slot||0)+1;
+  } else {
+    g.picks.push(i);
+    if (source) g.sources[rewards[i][0]]=source;
+    if (i===0) g.p.ammo=guns.map((_,index)=>capacity(index));
+  }
 }
 function buyItem(id,part) {
   if (mode!=='camp' || (!part && !g.stock.includes(id))) return;
   const price=shopPrice(id,part);
-  if (price===undefined || g.p.coins<price) return;
+  if (price===undefined || g.p.coins<price || g.p.hp<=bloodPrice()) return;
+  g.p.hp-=bloodPrice();
   g.p.coins-=price;
-  if (id>=stockTypes) {
+  if (id>=blueprintStart) {
+    g.evolved.push(id-blueprintStart);
+    sound.fx('evolve');
+  } else if (id>=stockTypes) {
     const key=reserveStats[id-stockTypes], gain=attributes[key][1];
     g.p.stats[key]+=gain;
     if (key==='hp') g.p.hp+=gain;
   } else if (id>=guns.length) {
     const i=id-guns.length;
-    if (i===6) g.slots++;
-    else if (i>=7) g.perk=coldRewards[i-7];
-    else g.picks.push(i);
-    if (i===0) g.p.ammo=guns.map((_,index)=>capacity(index));
+    if (i>=rewards.length) g.perk=coldRewards[i-rewards.length];
+    else grantItem(i);
   } else if (part) {
     g.parts[id][part]++;
     if (part==='mag') g.p.ammo[id]=capacity(id);
@@ -430,17 +567,22 @@ function buyItem(id,part) {
     g.locks=g.locks.filter(item=>g.stock.includes(item));
   }
   sound.fx('buy');
+  return true;
 }
-function advanceWave() {
+function advanceWave(wave=g.wave+1) {
   const p=g.p;
   p.ammo=guns.map((_,i)=>capacity(i));
   p.reload=0; p.cool=0; p.dash=0; p.dashCd=0;
-  g.wave++; g.elapsed=0; g.roundKills=0; g.group=0; g.clear=0; g.wait=1.05;
-  g.turret=null; g.combo=g.chain=0;
+  p.spin=0;
+  g.rapidShots=0;
+  g.wave=wave; g.elapsed=0; g.roundKills=0; g.group=0; g.clear=0; g.wait=1.05;
+  g.drones.length=g.missiles.length=g.turrets.length=g.blades.length=g.bomblets.length=g.grenades.length=0;
+  g.tesla=null; g.slashes=g.flameHits=0; g.combo=g.chain=0;
   if (g.stage===researchLab) resetSonar();
   clearFloor();
-  const title=g.stage.missions[g.wave];
-  message(title,finalWave()?'首领战  /  '+g.stage.bossName:'第 '+(g.wave+1)+' 关',1.8);
+  if (g.route) prepareRound();
+  const title=missionName();
+  message(title,finalWave()?'首领战  /  '+bossName():'第 '+(g.wave+1)+' 关',1.8);
   if (finalWave() && g.stage===coldStore) { g.wait=2.5; g.knocks=0; }
   sound.fx('med');
 }
@@ -463,9 +605,9 @@ function ring(x,y,r,color,life=.25) {
 }
 function burst(x,y,a,count,colors,power=1,arc=1.2) {
   for (let i=0;i<count;i++) {
-    const dir=a+rand(-arc,arc), speed=rand(55,440)*power;
+    const dir=a+fxRand(-arc,arc), speed=fxRand(55,440)*power;
     g.bits.push({x,y,vx:Math.cos(dir)*speed,vy:Math.sin(dir)*speed,
-      z:5,vz:rand(30,180)*power,color:colors[i%colors.length],size:rand(2,5)*power,life:rand(.14,.46)});
+      z:5,vz:fxRand(30,180)*power,color:colors[i%colors.length],size:fxRand(2,5)*power,life:fxRand(.14,.46)});
   }
 }
 const reds=['#ed0039','#9b001f','#fa1436','#6c0524'];
@@ -473,10 +615,11 @@ const sparks=['#fffdea','#ffb124','#ffea84'];
 function hurt(amount,a) {
   const p=g.p;
   if (p.inv>0 || p.hp<=0 || g.finish) return;
-  if (p.stats.dodge && Math.random()*100<p.stats.dodge) {
+  if (p.stats.dodge && rng()*100<p.stats.dodge) {
     p.inv=.42; pop(p.x,p.y-42,'闪避','#8fffff'); return;
   }
-  amount=Math.max(1,Math.round(amount*(has('vest')?.7:1)*18/(18+p.stats.armor)));
+  const effArmor=g.route?.hero==='zhou'?p.stats.armor*.5:p.stats.armor;
+  amount=Math.max(1,Math.round(amount*(has('vest')?.7:1)*18/(18+effArmor)));
   if (p.shield) {
     const blocked=Math.min(p.shield,amount);
     p.shield-=blocked; amount-=blocked;
@@ -490,7 +633,22 @@ function hurt(amount,a) {
   burst(p.x,p.y,a,13,reds);
   kick(9,.04); sound.fx('hurt');
   pop(p.x,p.y-40,'−'+amount,'#ff5970',24);
-  if (!p.hp) { g.finish=.68; stain(p.x,p.y,a,2); sound.fx('lose'); }
+  if (!p.hp) {
+    if (getTalent('defib')>0 && !g.defibUsed) {
+      g.defibUsed=true;
+      p.hp=Math.max(1,Math.round(maxHP()*.5));
+      p.inv=1.6; g.shots.length=0;
+      ring(p.x,p.y,180,'#69faff',.45);
+      for (const e of g.mobs) if (!e.entry && e.hp>0 && dist(e,p)<220) {
+        const ka=angle(p,e); e.vx+=Math.cos(ka)*420; e.vy+=Math.sin(ka)*420;
+        if (!e.boss) e.stun=Math.max(e.stun,1);
+      }
+      sound.fx('revive');
+      message('急救除颤触发','生命恢复至 50% · 周围敌弹已清除',1.6);
+      return;
+    }
+    g.finish=.68; stain(p.x,p.y,a,2); sound.fx('lose');
+  }
 }
 
 function explosion(x,y,bomb=false,grenade=false) {
@@ -511,9 +669,9 @@ function explosion(x,y,bomb=false,grenade=false) {
 function fragments(e,a) {
   burst(e.x,e.y,a,32,reds,1.64,.81);
   for (let i=0;i<11;i++) {
-    const dir=a+rand(-1.15,1.15), speed=rand(170,550);
-    g.bits.push({x:e.x,y:e.y,z:8,vz:rand(95,305),vx:Math.cos(dir)*speed,vy:Math.sin(dir)*speed,
-      chunk:true,size:rand(4,10),color:i%4?'#d50030':'#ffd8a5',spin:rand(-14,14),life:.85});
+    const dir=a+fxRand(-1.15,1.15), speed=fxRand(170,550);
+    g.bits.push({x:e.x,y:e.y,z:8,vz:fxRand(95,305),vx:Math.cos(dir)*speed,vy:Math.sin(dir)*speed,
+      chunk:true,size:fxRand(4,10),color:i%4?'#d50030':'#ffd8a5',spin:fxRand(-14,14),life:.85});
   }
 }
 function chill(e,fan=false) {
@@ -541,7 +699,11 @@ function stepSonar() {
     const entered=inside && !pad.inside;
     pad.inside=inside;
     if (!entered || g.time<pad.ready || jammed(pad)) continue;
-    pad.ready=g.time+(has('frequency')?7:10);
+    pad.ready=g.time+(has('frequency')?7:10)*(g.overload?.5:1);
+    if (g.overload) for (const e of g.mobs) if (e.kind===6 && e.hp>0 && !e.entry) {
+      e.rush=e.stun=0; windup(e,'charge',.72);
+      e.a=angle(e,pad); e.face=Math.cos(e.a)<0?-1:1;
+    }
     pad.until=g.time+3;
     if (i===g.wave) g.sonarGoal=true;
     if (has('echo')) g.p.shield=Math.min(50,(g.p.shield||0)+25);
@@ -571,32 +733,49 @@ function sonarTarget(e) {
   return ordinary(e)?target:null;
 }
 
-function damage(e,amount,a,force,blast=false) {
-  if (e.kind!==undefined && e.hp<=0) return;
+function damage(e,amount,a,force,blast=false,source='',weaponId=g.p.gun) {
+  if (e.id===7 || e.hp<=0 && (e.kind!==undefined || e.id===8)) return;
+  if (e.id===8 && force) {
+    const push=Math.min(520,110+force);
+    e.vx=Math.cos(a)*push; e.vy=Math.sin(a)*push;
+  }
   const iced=frozen(e);
+  if (g.node==='dark' && e.kind!==undefined) amount=Math.round(amount*1.35);
   if (e.vulnerable>g.time) amount=Math.round(amount*1.35);
   if (e.sonicUntil>g.time && has('resonance')) amount=Math.round(amount*1.3);
-  if (e.armor) amount=Math.round(amount*.3);
+  if (e.statusUntil>g.time) amount=Math.round(amount*1.1);
+  if (e.armor) amount=Math.round(amount*(e.kind===14?.35:.3));
   else if ((iced || e.kind===9) && has('shatter')) amount=Math.round(amount*1.35);
+  if (source==='impact' && e.boss) amount=Math.min(amount,g.route?.hero==='zhuang'?360:180);
   e.hp-=amount;
   e.flash=e.boss?.031:.043;
   if (e.id!==undefined) {
     burst(e.x,e.y,a,6,['#ffbf73','#a45f38','#ffdb93']);
     if (e.hp<=0) {
-      if (e.id===6) explosion(e.x,e.y);
+      if (e.id===6 || e.id===8) explosion(e.x,e.y);
       else { sound.fx('wood'); burst(e.x,e.y,a,16,['#d68c50','#874537'],1.35,2.7); }
     }
     return;
   }
-  if (e.kind===9 && !e.rage && e.hp<=e.max*.5) {
-    e.hp=e.max*.5; e.rage=e.armor=true;
+  const rageAt=getAlert()>=3?.6:.5;
+  if (e.kind===14 && !e.rage && e.hp>0 && e.hp<=e.max*rageAt) {
+    e.rage=true; e.action=0; sound.fx('roar');
+    if (getAlert()>=3 && !e.alertGuard) { e.alertGuard=true; enterGroup([6]); }
+    message('装卸长狂暴','当心铁链横扫与连续冲锋',1.5);
+  }
+  if (e.kind===9 && !e.rage && e.hp<=e.max*rageAt) {
+    e.hp=e.max*rageAt; e.rage=e.armor=true;
     e.wind=e.rush=e.stun=0; e.cool=1.4;
     enterGroup('8',0); enterGroup('8',1);
+    if (getAlert()>=3 && !e.alertGuard) { e.alertGuard=true; enterGroup([6]); }
     sound.fx('roar'); kick(8);
     message('冰甲再生','冰牙来袭  /  再次引它撞击钢板',2.1);
     dropMed(mapW/2,mapH/2+105);
   }
-  const push=force*(iced || e.kind===9?0:e.boss?.04:e.kind===5?.15:e.kind===6?.27:1);
+  const heavySet=force && source==='weapon' && activeSynergies()['重火'];
+  const strong=g.route?.hero==='zhuang' && source==='weapon';
+  if (force) e.wallHit=heavySet>=2?heavySet:strong?2:0;
+  const push=force*(strong?1.8:1)*(heavySet>=4?1.45:heavySet>=2?1.25:1)*(iced || e.kind===9?0:e.boss?.04:e.kind===5?.15:e.kind===6?.27:1);
   e.vx+=Math.cos(a)*push; e.vy+=Math.sin(a)*push;
   const kill=e.hp<=0;
   burst(e.x,e.y,a,kill?23:6,iced?['#a9ffff','#469efc','#eafcff']:reds,kill?1.27:.83);
@@ -609,13 +788,18 @@ function damage(e,amount,a,force,blast=false) {
     }
   }
   if (!kill) return;
+  if (typeof recordBestiaryKill==='function') recordBestiaryKill(e.kind,source==='weapon' && melee(weaponId));
+  if (e.boss) {
+    g.bossKills++;
+    if (g.boss===e) g.boss=g.mobs.find(m=>m.boss && m.hp>0)||e;
+  }
   const life=e.boss?.63:blast?.48:.32;
   if (iced) {
     sound.fx('shatter'); ring(e.x,e.y,61,'#80faff');
     burst(e.x,e.y,0,38,['#53edff','#ffffff','#4585ff'],1.4,Math.PI);
   } else g.effects.push({kind:e.kind,x:e.x,y:e.y,r:e.r,a,face:e.face,life,max:life,blast,
-    spin:blast?rand(3.8,7.6):2.5,lift:blast?rand(155,246):68,
-    travel:e.boss?35:blast?rand(145,210):force>200?86:40});
+    spin:blast?fxRand(3.8,7.6):2.5,lift:blast?fxRand(155,246):68,
+    travel:e.boss?35:blast?fxRand(145,210):force>200?86:40});
   g.kills++; g.combo++; g.chain=2.8; g.maxCombo=Math.max(g.maxCombo,g.combo);
   earn(e);
   const points=Math.round(e.value*(1+.1*Math.min(g.combo-1,10)));
@@ -625,8 +809,15 @@ function damage(e,amount,a,force,blast=false) {
   kick(heavy?12:4.6,heavy?.085:.033);
   ring(e.x,e.y,e.r*1.7,'#ff395e',.14);
   if (e.kind===4) detonate(e);
-  if (e.kind===6 || g.kills%13===0 || (g.p.stats.luck && Math.random()<Math.min(.22,g.p.stats.luck*.0016))) dropMed(e.x,e.y);
-  if (e.boss && !g.finish) {
+  if (source!=='capacitor' && has('capacitor') && (e.statusUntil>g.time || iced || e.slowUntil>g.time)) {
+    ring(e.x,e.y,90,'#83faff');
+    for (const other of g.mobs) if (other.hp>0 && !other.entry && dist(other,e)<=90) {
+      arcLine(e,other);
+      damage(other,60,angle(e,other),0,false,'capacitor');
+    }
+  }
+  if (e.kind===6 || g.kills%(g.route && g.stage===dock?10:13)===0 || (g.p.stats.luck && rng()<Math.min(.22,g.p.stats.luck*.0016))) dropMed(e.x,e.y);
+  if (e.boss && !g.finish && !g.mobs.some(m=>m!==e && m.boss && m.hp>0)) {
     collectHarvest();
     g.finish=bossClearDuration; g.shots.length=0;
     g.light=.35;
@@ -640,29 +831,36 @@ function reload() {
   const p=g.p;
   if (p.reload>0 || p.ammo[p.gun]===capacity(p.gun)) return;
   p.reload=reloadTime(p.gun);
+  if (!p.ammo[p.gun] && !device(p.gun) && activeSynergies()['速射']>=2) p.hasteUntil=g.time+1.5;
+  p.spin=0;
   sound.fx('reload');
 }
 function swap(id) {
   const p=g.p;
   if (id===undefined) id=g.armory[(g.armory.indexOf(p.gun)+1)%g.armory.length];
   if (id===p.gun || !g.armory.includes(id)) return;
-  p.gun=id; p.reload=0; p.cool=Math.max(p.cool,.125);
+  p.gun=id; p.reload=0; p.spin=0; p.cool=Math.max(p.cool,.125);
   sound.fx('rack');
   if (!p.ammo[p.gun]) reload();
 }
 
-function weaponHit(e,amount,a,force,blast=false,id=g.p.gun) {
+function weaponHit(e,amount,a,force,blast=false,id=g.p.gun,guaranteed=false) {
   if (e.hp<=0) return;
-  const crit=e.kind!==undefined && g.p.stats.crit && Math.random()*100<g.p.stats.crit;
-  const hit=Math.round(amount/guns[id].damage*gunDamage(id)*(crit?2:1));
+  const crit=e.kind!==undefined && (guaranteed || g.p.stats.crit && rng()*100<g.p.stats.crit);
+  if (e.kind!==undefined && guns[id].type==='element' && activeSynergies()['元素']>=2) {
+    e.statusUntil=g.time+(has('capacitor')?3:2);
+    e.status=id===4?'灼烧':id===9?'感电':'脆化';
+  }
+  const fog=g.route && foggy();
+  const hit=Math.round(amount/guns[id].damage*gunDamage(id)*(crit?(fog?2.5:2):1)*(fog && melee(id)?1.25:1));
   if (crit) pop(e.x,e.y-e.r-19,'暴击','#ffe562',21);
-  damage(e,hit,a,force,blast);
+  damage(e,hit,a,force,blast,'weapon',id);
   if (e.kind===undefined) return;
   const p=g.p;
   p.hit=.12;
   if (e.hp<=0) p.kill=true;
   burst(e.x-Math.cos(a)*e.r,e.y-Math.sin(a)*e.r,a+Math.PI,blast?9:4,sparks,blast?1.18:.8);
-  const steal=p.stats.steal && Math.random()*100<p.stats.steal;
+  const steal=p.stats.steal && rng()*100<p.stats.steal;
   const leech=has('leech') && !g.leech;
   if ((steal || leech) && p.hp>0 && p.hp<maxHP()) {
     if (leech) g.leech=.6;
@@ -685,6 +883,59 @@ function inCone(p,e,range,halfArc) {
     && !g.props.some(b=>b!==e && intersect(p,b,a)<d-e.r*.5);
 }
 
+function pickAutoTarget() {
+  const p=g.p, range=reach(p.gun);
+  let best=null, bestD=Infinity, priority=false;
+  for (const e of g.mobs) {
+    if (e.entry || e.hp<=0) continue;
+    const d=dist(p,e);
+    if (d>=range) continue;
+    const urgent=(e.kind===12 && g.pads?.some(pad=>pad.jammer===e && jammed(pad))) ||
+      (d<=160 && (e.kind===1 || e.kind===4 || e.kind===10));
+    if (priority && !urgent || priority===urgent && d>=bestD) continue;
+    const a=angle(p,e);
+    if (g.props.some(b=>intersect(p,b,a)<d-e.r)) continue;
+    best=e; bestD=d; priority=urgent;
+  }
+  return best;
+}
+
+// Secondary attacks use the source weapon even after a swap. They cannot trigger another evolution.
+function secondaryRay(origin,a,id) {
+  const sword=id===5;
+  const end=Math.min(sword?280:320,...g.props.map(b=>intersect(origin,b,a)));
+  g.lines.push({x:origin.x,y:origin.y,tx:origin.x+end*Math.cos(a),ty:origin.y+end*Math.sin(a),
+    life:.18,beam:sword?'#ff3265':'#ac78ff'});
+  let hit=false;
+  for (const e of g.mobs) {
+    if (intersect(origin,e,a)>=end) continue;
+    damage(e,Math.round(gunDamage(id)*(sword?1:.6)),a,sword?350:160,false,'weapon',id);
+    hit=true;
+  }
+  if (sword && hit && g.p.hp>0) {
+    g.p.hp=Math.min(maxHP(),g.p.hp+4);
+    ring(g.p.x,g.p.y,44,'#ff5f98');
+  }
+}
+function chainFlame(source) {
+  const struck=new Set([source]);
+  let from=source;
+  for (let i=0;i<3;i++) {
+    let best=null, range=180;
+    for (const e of g.mobs) {
+      if (e.hp<=0 || e.entry || struck.has(e)) continue;
+      const d=dist(from,e);
+      if (d<range) { best=e; range=d; }
+    }
+    if (!best) break;
+    g.lines.push({x:from.x,y:from.y,tx:best.x,ty:best.y,life:.16,arc:true});
+    damage(best,Math.round(gunDamage(4)*1.5),angle(from,best),36,false,'weapon',4);
+    struck.add(best); from=best;
+  }
+  ring(source.x,source.y,39,'#85fcff');
+  sound.fx('chain');
+}
+
 // Collect pellets before applying damage. The close blast reaches past the first body, up to cover.
 function shootRays(p,gun) {
   const buck=p.gun===1, rail=p.gun===2;
@@ -696,18 +947,29 @@ function shootRays(p,gun) {
       const t=intersect(p,e,a);
       if (t<stop) { stop=t; target=e; }
     }
+    const cover=stop;
     for (const e of g.mobs) {
       const t=intersect(p,e,a);
       if (t>=stop) continue;
       if (rail) hits.set(e,gun.damage);
       else { stop=t; target=e; }
     }
+    if (overdrive() && target?.kind!==undefined) {
+      let second=null, end=cover;
+      for (const e of g.mobs) {
+        if (e===target) continue;
+        const t=intersect(p,e,a);
+        if (t<end) { second=e; end=t; }
+      }
+      if (second) hits.set(second,gun.damage);
+      stop=end;
+    }
     if (target) {
       const power=buck?clamp(1.34-stop/560,.5,1):1;
       hits.set(target,(hits.get(target)||0)+gun.damage*power);
     }
     const dx=Math.cos(a),dy=Math.sin(a);
-    g.lines.push({x:p.x+dx*24,y:p.y+dy*24,tx:p.x+dx*stop,ty:p.y+dy*stop,life:rail?.15:.072,rail});
+    g.lines.push({x:p.x+dx*24,y:p.y+dy*24,tx:p.x+dx*stop,ty:p.y+dy*stop,life:rail?.15:.072,rail,hot:overdrive()});
   }
   const close=new Set();
   if (buck) for (const e of g.mobs) {
@@ -718,7 +980,20 @@ function shootRays(p,gun) {
   }
   for (const [e,amount] of hits) {
     const blast=close.has(e);
+    if (e.hp<=0) continue;
     weaponHit(e,amount,blast?angle(p,e):p.a,blast?1050:rail?430:buck?244:116,blast);
+    if (rail && e.kind!==undefined && e.hp<=0 && g.evolved.includes(2)) {
+      secondaryRay(e,p.a+Math.PI/2,2);
+      secondaryRay(e,p.a-Math.PI/2,2);
+      sound.fx('plasma');
+    }
+  }
+  if (buck && g.evolved.includes(1)) {
+    for (const offset of [-.42,0,.42]) {
+      const a=p.a+offset;
+      g.blades.push({x:p.x,y:p.y,dx:Math.cos(a),dy:Math.sin(a),life:1.1,hit:new Set()});
+    }
+    sound.fx('blades');
   }
   if (close.size) {
     kick(7,close.size>1?.069:.048);
@@ -727,21 +1002,150 @@ function shootRays(p,gun) {
     if (launched>1) pop(p.x,p.y-53,'轰飞 ×'+launched,'#ffcf56',23);
   }
 }
+function arcLine(from,to) {
+  g.lines.push({x:from.x,y:from.y,tx:to.x,ty:to.y,arc:true,life:.14});
+}
+function deflect(p) {
+  g.shots=g.shots.filter(s=>{
+    if (!(s.acid || s.split)) return true;
+    const point={...s,hp:1};
+    if (p.gun===8?intersect(p,point,p.a)>reach(8):!inCone(p,point,reach(p.gun),p.gun===7?.86:1.18)) return true;
+    burst(s.x,s.y,p.a,8,sparks); return false;
+  });
+}
+function closest(origin,range,exclude=[]) {
+  let best;
+  for (const e of g.mobs) {
+    if (e.hp<=0 || e.entry || exclude.includes(e)) continue;
+    const d=dist(origin,e);
+    if (d>=range || g.props.some(b=>intersect(origin,b,angle(origin,e))<d-e.r)) continue;
+    range=d; best=e;
+  }
+  return best;
+}
+function rapidRound(p) {
+  if (!(activeSynergies()['速射']>=4) || ++g.rapidShots<10) return;
+  g.rapidShots=0;
+  const target=closest(p,reach(p.gun));
+  if (target) g.missiles.push({x:p.x,y:p.y,id:p.gun,target,life:1,crit:true});
+}
+function fireSpecial(p,gun) {
+  const id=p.gun, range=reach(id), all=[...g.props,...g.mobs];
+  const tip={x:p.x+Math.cos(p.a)*range,y:p.y+Math.sin(p.a)*range};
+  if (id===7) {
+    sound.fx('slash'); p.swing=.2;
+    const d=Math.min(range,...all.map(e=>intersect(p,e,p.a)));
+    const x=p.x+Math.cos(p.a)*d,y=p.y+Math.sin(p.a)*d;
+    ring(x,y,95,'#82eaff'); kick(6);
+    for (const e of all) if (!e.entry && dist({x,y},e)<=95+e.r && inCone(p,e,range+95,1.15)) {
+      e.slowUntil=g.time+(has('capacitor')?.9:.6);
+      weaponHit(e,gun.damage,angle(p,e),1120,true);
+    }
+    return;
+  }
+  const hits=()=>all.filter(e=>intersect(p,e,p.a)<=range).sort((a,b)=>intersect(p,a,p.a)-intersect(p,b,p.a));
+  if (id===8) {
+    sound.fx('slash'); p.swing=.12;
+    let count=0;
+    for (const e of hits()) {
+      weaponHit(e,gun.damage,p.a,320,false,id,dist(p,e)>=range*.8);
+      if (e.id!==undefined || ++count===3) { tip.x=e.x; tip.y=e.y; break; }
+    }
+    g.lines.push({x:p.x,y:p.y,tx:tip.x,ty:tip.y,beam:'#ffc354',life:.13});
+    return;
+  }
+  p.ammo[id]--;
+  if (id===9) {
+    sound.fx('tesla'); rapidRound(p);
+    const struck=[];
+    let from=p, target=hits()[0];
+    if (!target) arcLine(p,tip);
+    while (target && struck.length<4) {
+      arcLine(from,target);
+      weaponHit(target,gun.damage*.8**struck.length,angle(from,target),55);
+      if (target.id!==undefined) break;
+      struck.push(target); from=target; target=closest(from,140,struck);
+    }
+  } else if (id===10) {
+    sound.fx('flame');
+    for (const e of all) if (inCone(p,e,range,.39)) {
+      if (e.kind!==undefined && !e.boss && (e.coldHits=(e.coldHits||0)+1)>=8) {
+        e.coldHits=0;
+        const duration=has('capacitor')?1.8:1.2;
+        if (ordinary(e)) { chill(e); e.frost=duration; }
+        else e.slowUntil=g.time+duration;
+      }
+      weaponHit(e,gun.damage,angle(p,e),20);
+    }
+    for (let i=0;i<9;i++) {
+      const a=p.a+fxRand(-.39,.39);
+      const length=Math.min(range,...g.props.map(e=>intersect(p,e,a)));
+      g.bits.push({x:p.x,y:p.y,vx:Math.cos(a)*900,vy:Math.sin(a)*900,z:2,vz:10,
+        fire:true,mist:true,a,size:fxRand(4,12),life:length/900});
+    }
+  } else {
+    g.drones.push({x:p.x,y:p.y,a:p.a,cool:0,born:g.time});
+    limitDevices(); sound.fx('rack');
+  }
+  if (!p.ammo[id]) reload();
+}
+function limitDevices() {
+  const cap=(g.route?.hero==='lin'?2:0)+(g.evolved.includes(6)?2:1)+(activeSynergies()['工程']>=2?1:0);
+  if (g.turrets.length+g.drones.length<=cap) return;
+  if (!g.drones.length || g.turrets.length && g.turrets[0].born<=g.drones[0].born) g.turrets.shift();
+  else g.drones.shift();
+}
+function deviceHit(e,id,a) {
+  const crit=activeSynergies()['工程']>=2 && rng()*200<g.p.stats.crit;
+  damage(e,Math.round(gunDamage(id)*(crit?(foggy()?2.5:2):1)),a,52,false,'weapon',id);
+  if (crit) pop(e.x,e.y-e.r-19,'暴击','#ffe562',21);
+}
+function updateDrones(dt) {
+  g.drones.forEach((t,i)=>{
+    const a=g.time*2+i*TAU/g.drones.length;
+    t.x=g.p.x+Math.cos(a)*69; t.y=g.p.y+Math.sin(a)*69;
+    if ((t.cool-=dt)>0) return;
+    const target=closest(t,reach(11));
+    if (!target) return;
+    t.a=angle(t,target); t.cool=shotGap(11);
+    g.missiles.push({x:t.x,y:t.y,target,id:11,life:1.5});
+    sound.fx('turret');
+  });
+  g.missiles=g.missiles.filter(s=>{
+    if ((s.life-=dt)<=0 || s.target.hp<=0) return false;
+    const e=s.target, a=angle(s,e), travel=dt*910;
+    if (dist(s,e)<=travel+e.r) {
+      if (s.crit) weaponHit(e,guns[s.id].damage,a,80,false,s.id,true);
+      else deviceHit(e,s.id,a);
+      return false;
+    }
+    s.x+=travel*Math.cos(a); s.y+=travel*Math.sin(a);
+    return !g.props.some(b=>b.hp>0 && dist(s,b)<b.r);
+  });
+}
+
 function fire() {
   const p=g.p, gun=guns[p.gun];
   const buck=p.gun===1, flame=p.gun===4;
   p.cool=shotGap(p.gun);
+  if (melee(p.gun) && activeSynergies()['近战']>=2) deflect(p);
+  if (p.gun>=7) return fireSpecial(p,gun);
+  if (p.gun===0) rapidRound(p);
   if (p.gun===5) {
     sound.fx('slash'); p.hit=0; p.kill=false; p.swing=.16;
     for (const e of [...g.mobs,...g.props]) {
       if (inCone(p,e,reach(5),1.18)) weaponHit(e,gun.damage,angle(p,e),840,true);
+    }
+    if (g.evolved.includes(5) && ++g.slashes===3) {
+      g.slashes=0; secondaryRay(p,p.a,5); sound.fx('wave');
     }
     if (p.hit) { kick(6,.04); sound.fx('crunch'); }
     return;
   }
   p.ammo[p.gun]--;
   if (p.gun===6) {
-    g.turret={x:p.x,y:p.y,a:p.a,cool:0};
+    g.turrets.push({x:p.x,y:p.y,a:p.a,cool:0,born:g.time});
+    limitDevices();
     sound.fx('rack'); ring(p.x,p.y,60,'#ffdc4d'); reload(); return;
   }
   p.flash=buck?.087:.046; p.recoil=[5,14,9,11,2][p.gun]; p.kill=false; p.hit=0;
@@ -750,21 +1154,27 @@ function fire() {
   const ca=Math.cos(p.a),sa=Math.sin(p.a);
   const x=p.x+ca*39, y=p.y+sa*39;
   burst(x,y,p.a,buck?19:4,sparks,buck?1.15:.78,.51);
-  if (!flame) g.bits.push({x:p.x+ca*14,y:p.y+sa*14,vx:sa*158+rand(-56,56),vy:-ca*155,
+  if (!flame) g.bits.push({x:p.x+ca*14,y:p.y+sa*14,vx:sa*158+fxRand(-56,56),vy:-ca*155,
     z:8,vz:171,size:4,color:'#ffe28e',life:.6,shell:true});
   if (p.gun===3) {
     const distance=Math.min(reach(p.gun),dist(p,aim));
     g.grenades.push({x:p.x,y:p.y,dx:ca,dy:sa,left:distance});
   } else if (flame) {
+    const plasma=g.evolved.includes(4);
     for (const e of [...g.mobs,...g.props]) {
-      if (inCone(p,e,reach(p.gun),.43)) weaponHit(e,gun.damage,angle(p,e),32);
+      if (!inCone(p,e,reach(4),.43)) continue;
+      weaponHit(e,gun.damage,angle(p,e),32);
+      if (plasma && e.kind!==undefined && ++g.flameHits===4) {
+        g.flameHits=0; chainFlame(e);
+      }
     }
+    if (plasma) g.shots=g.shots.filter(s=>!s.acid || !inCone(p,{...s,hp:1},reach(4),.43));
     for(let i=0;i<16;i++) {
-      const a=p.a+rand(-.43,.43),speed=rand(745,1060);
+      const a=p.a+fxRand(-.43,.43),speed=fxRand(745,1060);
       const wall=Math.min(reach(p.gun),...g.props.map(e=>intersect(p,e,a)));
       const dx=Math.cos(a),dy=Math.sin(a);
       g.bits.push({x:p.x+dx*32,y:p.y+dy*32,z:0,vz:0,vx:dx*speed,vy:dy*speed,
-        fire:true,a,life:Math.max(0,(wall-32)/speed),size:rand(8,17)});
+        fire:true,plasma,a,life:Math.max(0,(wall-32)/speed),size:fxRand(8,17)});
     }
   } else shootRays(p,gun);
   if (p.hit && (!flame || p.kill)) {
@@ -801,6 +1211,11 @@ function dash() {
   if (p.dashCd>0) return;
   const [x,y]=movement();
   p.dashA=x||y?Math.atan2(y,x):angle(p,aim);
+  if (has('knee')) p.collisions=new Set();
+  if (g.route?.hero==='sheng' && !(g.decoy?.ready>g.time)) {
+    g.decoy={x:p.x,y:p.y,until:g.time+3,ready:g.time+6};
+    ring(p.x,p.y,90,'#a897ff');
+  }
   p.dash=.155; p.dashCd=dashDelay(); p.inv=Math.max(.31,p.inv);
   g.shots=g.shots.filter(s=>dist(s,p)>52);
   ring(p.x,p.y,58,'#54faff',.19);
@@ -818,7 +1233,10 @@ function player(dt) {
   }
   if (p.reload>0) {
     p.reload=Math.max(0,p.reload-dt);
-    if (!p.reload) { p.ammo[p.gun]=capacity(p.gun); sound.fx('rack'); }
+    if (!p.reload) {
+      p.ammo[p.gun]=capacity(p.gun); sound.fx('rack');
+      if (g.route?.hero==='sheng' && !device(p.gun)) reloadPulse();
+    }
   }
   const [x,y]=movement();
   p.moving=!!(x||y||p.dash);
@@ -836,8 +1254,14 @@ function player(dt) {
   }
   for (const prop of g.props) if (prop.hp>0) repel(p,prop,1);
   confine(p);
+  if (dashing && p.collisions) for (const e of g.mobs) {
+    if (e.hp<=0 || e.entry || p.collisions.has(e) || dist(e,p)>e.r+p.r+8) continue;
+    p.collisions.add(e); damage(e,90,p.dashA,760,true);
+  }
   if (g.pads && !g.clear) stepSonar();
-  if (pendingFan() && Math.hypot(p.x-fanX[g.wave],p.y-fanY)<=65) {
+  const atFan=pendingFan() && Math.hypot(p.x-fanX[g.wave],p.y-fanY)<=65;
+  if (g.outage) g.fanHold=atFan?g.fanHold+dt:0;
+  if (atFan && (!g.outage || g.fanHold>=2)) {
     g.fans++;
     sound.fx('fan'); ring(fanX[g.wave],fanY,92,'#62ffff');
     message('风机 '+(g.wave?'B':'A')+' 已启动','将追兵引入蓝色冷气带',1.6);
@@ -846,7 +1270,19 @@ function player(dt) {
     ring(p.x,p.y,130,'#92dfff',.35);
     for (const e of g.mobs) if (dist(e,p)<=130+e.r) chill(e);
   }
+  if (dashing && !p.dash && g.route?.hero==='zhou') {
+    ring(p.x,p.y,140,'#fff9c4',.32);
+    sound.fx('flash');
+    for (const e of g.mobs) if (!e.entry && e.hp>0 && dist(e,p)<=140+e.r) {
+      if (e.boss) e.vulnerable=Math.max(e.vulnerable||0,g.time+.6);
+      else { e.wind=e.rush=0; e.stun=Math.max(e.stun,1.2); }
+    }
+  }
   if (dashing && !p.dash && has('bolt')) {
+    if (g.evolved.includes(6) && g.turrets.length) {
+      g.tesla={x:p.x,y:p.y,until:g.time+2.5,tick:0};
+      sound.fx('tesla');
+    }
     ring(p.x,p.y,134,'#4ffbff',.32);
     burst(p.x,p.y,0,28,['#5ceeff','#fffcda'],1.35,Math.PI);
     g.shots=g.shots.filter(s=>dist(s,p)>134);
@@ -854,34 +1290,42 @@ function player(dt) {
       damage(e,130+p.stats.element*3,angle(p,e),650,true);
     sound.fx('rail');
   }
+  let firing=aim.held || aim.click;
   if (touchInput.active) {
-    if (touchInput.aiming) {
+    if (touchInput.aiming && controls.touch!=='single') {
       const radius=p.gun===3?100+touchInput.aimMag*(reach(3)-100):320;
       aim.x=clamp(p.x+Math.cos(touchInput.aimAngle)*radius,0,mapW);
       aim.y=clamp(p.y+Math.sin(touchInput.aimAngle)*radius,0,mapH);
-    } else if (touchInput.firing) {
-      let best=null, bestD=Infinity;
-      for (const e of g.mobs) {
-        if (e.entry || e.hp<=0) continue;
-        const d=dist(p,e);
-        if (d<bestD) { bestD=d; best=e; }
-      }
+      firing=true;
+    } else {
+      const best=controls.touch!=='manual' && pickAutoTarget();
+      firing=!!best;
       if (best) { aim.x=best.x; aim.y=best.y; }
-      else { aim.x=clamp(p.x+Math.cos(p.a)*300,0,mapW); aim.y=clamp(p.y+Math.sin(p.a)*300,0,mapH); }
-    } else if (x || y) {
-      const ma=Math.atan2(y,x);
-      aim.x=clamp(p.x+Math.cos(ma)*280,0,mapW);
-      aim.y=clamp(p.y+Math.sin(ma)*280,0,mapH);
+      else if (x || y) {
+        const ma=Math.atan2(y,x);
+        aim.x=p.x+Math.cos(ma)*280;
+        aim.y=p.y+Math.sin(ma)*280;
+      }
     }
-  }
+    touchInput.firing=firing;
+  } else if (controls.autoFire && !firing) firing=!!pickAutoTarget();
   p.a=angle(p,aim);
-  if ((aim.held || aim.click || touchInput.firing) && !p.cool && !p.reload && !p.dash && !g.finish && !g.clear) fire();
+  if (p.gun===0 && g.evolved.includes(0) && firing && !p.reload && !p.dash && !g.clear && !g.finish) {
+    const hot=overdrive();
+    p.spin=(p.spin||0)+dt;
+    if (!hot && overdrive()) { sound.fx('overdrive'); pop(p.x,p.y-45,'过载','#ff9e41'); }
+  } else p.spin=0;
+  if (firing && !p.cool && !p.reload && !p.dash && !g.finish && !g.clear) fire();
   aim.click=false;
   if (g.finish) return;
+  const medHeal=Math.round((getAlert()>=4?20:30)*(g.dailyHalfMed?.5:1));
   g.kits=g.kits.filter(m=>{
+    if (has('magnet') && p.hp<maxHP() && dist(p,m)<=160) {
+      const a=angle(m,p); m.x+=Math.cos(a)*dt*620; m.y+=Math.sin(a)*dt*620;
+    }
     if (p.hp>=maxHP() || dist(p,m)>37) return true;
-    pop(p.x,p.y-46,'+'+Math.min(maxHP()-p.hp,30),'#66ffc2',23);
-    p.hp=Math.min(maxHP(),p.hp+30);
+    pop(p.x,p.y-46,'+'+Math.min(maxHP()-p.hp,medHeal),'#66ffc2',23);
+    p.hp=Math.min(maxHP(),p.hp+medHeal);
     sound.fx('med'); ring(p.x,p.y,59,'#36ffba'); return false;
   });
 }
@@ -891,28 +1335,89 @@ function sawPositions() {
   return [{x:g.p.x+dx,y:g.p.y+dy},{x:g.p.x-dx,y:g.p.y-dy}];
 }
 function updateTurret(dt) {
-  const t=g.turret;
-  if (!t || (t.cool-=dt)>0) return;
-  let best=null, range=reach(6);
-  for (const e of g.mobs) {
-    if (e.entry || e.hp<=0) continue;
-    const d=dist(t,e);
-    if (d>=range || g.props.some(b=>intersect(t,b,angle(t,e))<d-e.r)) continue;
-    best=e; range=d;
+  for (const t of g.turrets) {
+    if ((t.cool-=dt)<=0) fireTurret(t);
   }
+}
+function fireTurret(t) {
+  const best=closest(t,reach(6));
   if (!best) return;
   t.a=angle(t,best); t.cool=shotGap(6);
   g.lines.push({x:t.x,y:t.y,tx:best.x,ty:best.y,life:.072,turret:true});
-  damage(best,gunDamage(6),t.a,52);
+  deviceHit(best,6,t.a);
   sound.fx('turret');
+}
+function teslaLinks() {
+  const links=g.turrets.map((t,i)=>[t,g.turrets[i+1]||g.tesla]);
+  if (g.turrets.length>1) links.push([g.tesla,g.turrets[0]]);
+  return links;
+}
+function updateTesla() {
+  const arc=g.tesla;
+  if (g.time>=arc.until) { g.tesla=null; return; }
+  if (g.time<arc.tick) return;
+  arc.tick=g.time+.25;
+  const links=teslaLinks();
+  for (const e of g.mobs) {
+    if (e.entry || e.hp<=0) continue;
+    for (const [a,b] of links) {
+      const dx=b.x-a.x, dy=b.y-a.y;
+      const t=clamp(((e.x-a.x)*dx+(e.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+      if (Math.hypot(e.x-a.x-dx*t,e.y-a.y-dy*t)>e.r+6) continue;
+      damage(e,Math.round(gunDamage(6)*.5),0,0);
+      break;
+    }
+  }
+}
+function stepBlade(s,dt) {
+  s.x+=s.dx*dt*610; s.y+=s.dy*dt*610;
+  const {left,right,top,bottom}=pierEdge;
+  const wallX=s.x<left || s.x>right, wallY=s.y<top || s.y>bottom;
+  if (wallX || wallY) {
+    if (s.bounced) return false;
+    s.bounced=true;
+    if (wallX) { s.dx*=-1; s.x=clamp(s.x,left,right); }
+    if (wallY) { s.dy*=-1; s.y=clamp(s.y,top,bottom); }
+  }
+  if (g.props.some(b=>b.hp>0 && dist(s,b)<b.r+9)) return false;
+  for (const e of g.mobs) {
+    if (e.hp<=0 || e.entry || s.hit.has(e) || dist(s,e)>e.r+12) continue;
+    damage(e,gunDamage(1)*2,Math.atan2(s.dy,s.dx),140,false,'weapon',1);
+    s.hit.add(e);
+  }
+  return (s.life-=dt)>0;
+}
+function stepBomblet(s,dt) {
+  const travel=Math.min(s.life,dt)*210;
+  s.x+=s.dx*travel; s.y+=s.dy*travel;
+  confine(s);
+  if ((s.life-=dt)>0) return true;
+  ring(s.x,s.y,84,'#ffc25a'); burst(s.x,s.y,0,12,sparks,1.2,Math.PI);
+  for (const e of [...g.mobs,...g.props]) {
+    if (!e.entry && e.hp>0 && dist(s,e)<84+e.r*.5)
+      damage(e,Math.round(gunDamage(3)*.4),angle(s,e),280,true,'weapon',3);
+  }
+  return false;
 }
 function updateWeapons(dt) {
   updateTurret(dt);
+  if (g.drones.length || g.missiles.length) updateDrones(dt);
+  if (g.tesla) updateTesla();
+  if (g.blades.length) g.blades=g.blades.filter(s=>stepBlade(s,dt));
+  if (g.bomblets.length) {
+    const count=g.bomblets.length;
+    g.bomblets=g.bomblets.filter(s=>stepBomblet(s,dt));
+    if (count!==g.bomblets.length) sound.fx('cluster');
+  }
   g.grenades=g.grenades.filter(s=>{
     const travel=Math.min(s.left,dt*820);
     s.left-=travel; s.x+=s.dx*travel; s.y+=s.dy*travel;
     if (s.left>0 && ![...g.props,...g.mobs].some(e=>!e.entry && e.hp>0 && dist(s,e)<e.r+5)) return true;
     explosion(s.x,s.y,false,true);
+    if (g.evolved.includes(3)) for (let i=0;i<4;i++) {
+      const a=Math.PI*(i*.5+.25);
+      g.bomblets.push({x:s.x,y:s.y,r:5,dx:Math.cos(a),dy:Math.sin(a),life:.45});
+    }
     return false;
   });
   if (has('saw')) for (const blade of sawPositions()) {
@@ -929,24 +1434,25 @@ function volley(e,count,arc,speed,color,damage) {
   speed*=1+roundIndex()*.013;
   for (let i=0;i<count;i++) {
     const a=e.a+(i-(count-1)/2)*arc;
-    g.shots.push({x:e.x,y:e.y,dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,a,color,damage,r:e.boss?8:6});
+    g.shots.push({x:e.x,y:e.y,dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,a,color,damage,r:e.boss?8:6,acid:e.kind===2});
   }
   sound.fx('spit');
 }
 function detonate(e) {
   explosion(e.x,e.y,true);
-  if (roundIndex()<14 || g.finish) return;
+  if (variantRound()<14 || g.finish) return;
   e.a=0;
-  const count=roundIndex()>=25?6:4;
+  const count=variantRound()>=25?6:4;
   volley(e,count,TAU/count,155,'#ff6f98',6);
 }
 function windup(e,move,duration,second=false) {
+  if (getAlert()>=5 && duration>.2) duration=Math.max(.2,duration*.85);
   e.second=second;
   e.move=move; e.wind=duration; e.duration=duration; e.a=angle(e,g.p);
   e.face=Math.cos(e.a)<0?-1:1;
   if (move==='charge') e.vx=e.vy=0;
   if (move==='charge') sound.fx('warn');
-  if (move==='call') sound.fx('roar');
+  if (move==='call' || move==='motherCall') sound.fx('roar');
   if (move==='summon') sound.fx('summon');
 }
 function canWind(e,move) {
@@ -959,23 +1465,25 @@ function canWind(e,move) {
 }
 function chargeSpeed(e) {
   if (e.kind===10) return 760;
+  if (e.kind===15) return e.rage?980:820;
+  if (e.kind===14) return e.rage?1040:860;
   if (e.kind===9) return e.rage?1100:880;
   if (e.kind===8) return 820;
   return e.kind===7 ? (e.rage?905:768) : 590+roundIndex()*11;
 }
 function chargeTime(e) {
-  if (e.kind===8 || e.kind===9) {
+  if (e.kind===8 || e.kind===9 || e.kind===14) {
     const dx=Math.cos(e.a),dy=Math.sin(e.a);
     const x=dx>0?pierEdge.right-e.r:pierEdge.left+e.r;
     const y=dy>0?pierEdge.bottom-e.r:pierEdge.top+e.r;
     return Math.max(.001,Math.min(dx?(x-e.x)/dx:Infinity,dy?(y-e.y)/dy:Infinity)/chargeSpeed(e));
   }
-  return e.kind===7?.61:e.kind===10?.39:.49;
+  return e.kind===15?.58:e.kind===7?.61:e.kind===10?.39:.49;
 }
 function impact(e) {
   e.stun=e.boss?.54:e.kind===8?1.2:.8;
   kick(e.boss?8:4); ring(e.x,e.y,e.r*1.9,'#ffcc8a');
-  const n=roundIndex();
+  const n=variantRound();
   if (e.kind===1 && n>=23) {
     e.vx=-Math.sin(e.a)*e.side*1360; e.vy=Math.cos(e.a)*e.side*1360;
   }
@@ -1000,6 +1508,9 @@ function impact(e) {
     e.stun=0; windup(e,'spikes',.55,true);
     return;
   }
+  if (e.kind===14 && e.rage && !e.second) {
+    e.stun=0; windup(e,'charge',.6,true); return;
+  }
   if (e.kind!==9) return;
   const steel=e.y+e.r>=pierEdge.bottom-.1 && fanX.some(x=>Math.abs(x-e.x)<=steelRadius);
   if (steel && e.armor) {
@@ -1015,7 +1526,7 @@ function impact(e) {
   e.cool=e.stun+1.2;
 }
 function execute(e) {
-  const n=roundIndex();
+  const n=variantRound();
   switch(e.move) {
     case 'charge':
       if (e.kind===9) { sound.fx('knock'); kick(6); }
@@ -1062,10 +1573,15 @@ function execute(e) {
       volley(e,n>=12?5:n>=5?3:1,.18,215,'#adff32',10); break;
     case 'spitAgain':
       volley(e,1,0,277,'#caff30',10); break;
+    case 'chain':
+      ring(e.x,e.y,218,'#ff922c');
+      if (dist(e,g.p)<218) hurt(e.dmg,angle(e,g.p));
+      for (const t of g.props) if (t.id===8 && dist(t,e)<235) damage(t,45,angle(e,t),520);
+      sound.fx('slash'); break;
     case 'slam':
       ring(e.x,e.y,128,'#ff8631');
       if (dist(e,g.p)<128) hurt(e.dmg,angle(e,g.p));
-      if (roundIndex()>=16) volley(e,6,TAU/6,165,'#ffad41',7);
+      if (variantRound()>=16) volley(e,6,TAU/6,165,'#ffad41',7);
       if (n>=24 && !e.second && ++e.action%3===0) { windup(e,'slam',.65,true); return; }
       break;
     case 'call':
@@ -1075,13 +1591,40 @@ function execute(e) {
     case 'fan':
       volley(e,e.rage?9:6,.19,e.rage?324:285,'#ff365a',13); break;
     case 'nova': {
-      const n=e.rage?19:14;
-      volley(e,n,TAU/n,e.rage?235:196,'#ff5437',13);
+      const c=e.rage?19:14;
+      volley(e,c,TAU/c,e.rage?235:196,'#ff5437',13);
       ring(e.x,e.y,130,'#ff743c'); break;
     }
+    case 'motherRing': {
+      const c=e.rage?20:14;
+      volley(e,c,TAU/c,e.rage?220:185,'#4ef2ff',13);
+      ring(e.x,e.y,150,'#4ef2ff'); break;
+    }
+    case 'motherFan':
+      volley(e,e.rage?9:7,.2,e.rage?300:260,'#ff5685',13); break;
+    case 'motherCall': {
+      const room=10-g.mobs.filter(m=>!m.boss && m.hp>0).length;
+      if (room>0) enterGroup((e.rage?[6,8,1,10]:[8,0,1]).slice(0,room));
+      ring(e.x,e.y,190,'#52f8ff',.45); break;
+    }
   }
-  e.cool=e.kind===13?(e.rage?1.1:1.5):e.kind===7?(e.rage?.66:1.05):(e.kind===2?2.4:2.8)/(1+n*.025);
+  e.cool=e.kind===15?(e.rage?.75:1.15):e.kind===13?(e.rage?1.1:1.5):e.kind===7?(e.rage?.66:1.05):(e.kind===2?2.4:2.8)/(1+roundIndex()*.025);
   if (e.second) e.cool=Math.max(e.cool,1.6);
+}
+function checkKnockback(e) {
+  if (Math.hypot(e.vx,e.vy)<1) { e.wallHit=false; return; }
+  const {left,right,top,bottom}=pierEdge;
+  const wall=e.vx<0 && e.x-e.r<=left || e.vx>0 && e.x+e.r>=right ||
+    e.vy<0 && e.y-e.r<=top || e.vy>0 && e.y+e.r>=bottom;
+  if (!wall && !g.props.some(b=>b.hp>0 && b.id!==6 && dist(e,b)<=e.r+b.r &&
+      (b.x-e.x)*e.vx+(b.y-e.y)*e.vy>0)) return;
+  if (e.wallHit>=4) {
+    ring(e.x,e.y,90,'#ffc045');
+    for (const other of g.mobs) if (!other.entry && dist(e,other)<=90) other.stun=Math.max(other.stun,.5);
+  }
+  e.wallHit=false;
+  damage(e,Math.round(e.max*(g.route?.hero==='zhuang'?.16:.08)),0,0,false,'impact');
+  pop(e.x,e.y-e.r-5,'撞击','#ffc045',16);
 }
 function enemy(e,dt) {
   if (e.entry>0) {
@@ -1093,35 +1636,62 @@ function enemy(e,dt) {
     return;
   }
   const p=g.p, kind=e.kind, boss=e.boss;
-  if (g.fans && !boss && e.y>=fanY && fanX.some((x,i)=>i<g.fans && Math.abs(x-e.x)<=laneRadius)) chill(e,true);
+  if (g.fans && !boss && e.y>=fanY && fanX.some((x,i)=>i<g.fans && Math.abs(x-e.x)<=fanRange())) chill(e,true);
   if (e.frost>0) {
     e.frost=Math.max(0,e.frost-dt);
     if (kind!==6) { e.flash=Math.max(0,e.flash-dt); return; }
     dt*=.5;
   }
-  const lure=g.pads && !boss && sonarTarget(e);
+  const lure=!boss && ((g.decoy?.until>g.time && dist(e,g.decoy)<=260 && g.decoy) || (g.pads && sonarTarget(e)));
   if (kind===6 && e.sonicUntil>g.time) dt*=.6;
   e.age+=dt; e.cool-=dt;
   e.flash=Math.max(0,e.flash-dt);
   e.stun=Math.max(0,e.stun-dt);
   if (!(e.wind && e.move==='charge')) {
     e.x+=e.vx*dt; e.y+=e.vy*dt;
+    if (e.wallHit) {
+      checkKnockback(e);
+      if (e.hp<=0) return;
+    }
   }
   const drag=Math.exp(-(e.air?6:14)*dt);
   e.vx*=drag; e.vy*=drag;
   if (e.air) e.air=Math.max(0,e.air-dt);
   const d=dist(e,p), a=angle(e,p);
-  if (kind===13 && !e.rage && e.hp<=e.max*.5) {
+  const rageAt=getAlert()>=3?.6:.5;
+  if (kind===13 && !e.rage && e.hp<=e.max*rageAt) {
     e.rage=true;
+    if (getAlert()>=3 && !e.alertGuard) { e.alertGuard=true; enterGroup([6]); }
     sound.fx('roar'); kick(6); dropMed(mapW/2,mapH/2+105);
   }
+  if (kind===15 && !e.rage && e.hp<=e.max*rageAt) {
+    e.rage=true;
+    if (g.waveHaz?.phase==='idle') g.waveHaz.timer=Math.min(g.waveHaz.timer,4);
+    if (getAlert()>=3 && !e.alertGuard) { e.alertGuard=true; enterGroup([6]); }
+    message('母体共振','巨浪周期缩短！',1.6);
+    sound.fx('roar'); kick(8); dropMed(mapW/2,mapH/2+105);
+  }
   if (!e.rush && !e.wind && !e.stun && Math.abs(p.x-e.x)>6) e.face=Math.sign(p.x-e.x);
-  if (kind===7 && !e.rage && e.hp<=e.max*.5) {
+  if (kind===7 && !e.rage && e.hp<=e.max*rageAt) {
     e.rage=true; e.rush=0; e.stun=0;
+    if (getAlert()>=3 && !e.alertGuard) { e.alertGuard=true; enterGroup([6]); }
     windup(e,'rage',.95); message('狂暴','海狗王   /   冲刺躲避弹幕',1.25);
     sound.fx('roar'); kick(6); dropMed(mapW/2,mapH/2+105);
   }
-  if (e.wind) {
+  if (e.supply && !e.stun) {
+    // Run along the quay instead of getting pinned at an edge.
+    let dx=-Math.cos(a), dy=-Math.sin(a);
+    const {left,right,top,bottom}=pierEdge, margin=e.r+12;
+    if (dx<0 && e.x<left+margin || dx>0 && e.x>right-margin) {
+      if (e.y<top+margin || e.y>bottom-margin) e.side=e.y<top+margin?1:-1;
+      dx=0; dy=e.side;
+    } else if (dy<0 && e.y<top+margin || dy>0 && e.y>bottom-margin) {
+      if (e.x<left+margin || e.x>right-margin) e.side=e.x<left+margin?1:-1;
+      dy=0; dx=e.side;
+    }
+    e.face=Math.sign(dx)||e.face;
+    e.x+=dx*e.speed*dt; e.y+=dy*e.speed*dt;
+  } else if (e.wind) {
     if (kind===9 && e.wind>.5 && e.wind-dt<=.5) {
       e.a=a; e.face=Math.cos(a)<0?-1:1;
       sound.fx('knock'); kick(4);
@@ -1135,12 +1705,16 @@ function enemy(e,dt) {
     e.rush=Math.max(0,e.rush-dt);
     burst(e.x,e.y,e.a+Math.PI,2,['#ffdf99','#ff5837'],.64);
     if (e.x<pierEdge.left+e.r || e.x>pierEdge.right-e.r || e.y<pierEdge.top+e.r || e.y>pierEdge.bottom-e.r) e.rush=0;
-    for (const box of g.props) if (box.hp>0 && dist(e,box)<e.r+box.r) damage(box,100,e.a,0);
+    for (const box of g.props) if (box.hp>0 && dist(e,box)<e.r+box.r) {
+      if (box.id===7) { repel(e,box,1); e.rush=0; break; }
+      if (box.id===8 && kind===14 && e.armor) { breakPlating(e,box); return; }
+      damage(box,100,e.a,box.id===8?480:0);
+    }
     if (!e.rush) impact(e);
   } else if (!e.stun) {
-    const n=roundIndex();
+    const n=variantRound();
     let target=lure;
-    if (!target && kind===12 && !(e.jamReady>g.time) && !g.pads.some(jammed)) {
+    if (!target && kind===12 && g.pads && !(e.jamReady>g.time) && !g.pads.some(jammed)) {
       for (const pad of g.pads) if (pad.ready<=g.time && (!target || dist(e,pad)<dist(e,target))) target=pad;
       if (target && dist(e,target)<101) {
         e.pad=target; windup(e,'jam',1.5);
@@ -1156,11 +1730,18 @@ function enemy(e,dt) {
       else if (kind===10 && d<305 && canWind(e,'charge')) windup(e,'charge',.7);
       else if (kind===11 && d<630 && canWind(e,'crystal')) windup(e,'crystal',.9);
       else if (kind===12 && d<540) windup(e,'pulse',.8);
+      else if (kind===14) {
+        const chain=e.rage && e.action++%2===0;
+        windup(e,chain?'chain':'charge',chain?.88:.8);
+      }
       else if (kind===9) {
         windup(e,'charge',1); sound.fx('knock'); kick(3);
       } else if (kind===13) {
         const move=['summon','sonic','resound','sonic'][e.action++%4];
         windup(e,move,move==='summon'?(e.rage?3:3.5):move==='resound'?.9:.8);
+      } else if (kind===15) {
+        const move=['motherRing','charge','motherFan','motherCall'][e.action++%4];
+        windup(e,move,move==='charge'?(e.rage?.62:.75):move==='motherCall'?1.1:.8);
       } else if (kind===7) {
         const move=['charge','fan','nova','charge','call','fan','nova'][e.action++%7];
         windup(e,move,move==='charge'?(e.rage?.65:.77):.6);
@@ -1169,6 +1750,7 @@ function enemy(e,dt) {
     let speed=e.speed*(1+Math.sin(e.age*11)*.18);
     if (!target && (kind===2 || kind===11) && d<342) speed=d<233?-speed*.6:0;
     if (e.rage) speed*=1.34;
+    if (e.slowUntil>g.time) speed*=.6;
     if (e.wind || (target && dist(e,target)<15)) speed=0;
     let dir=target?angle(e,target):a;
     if (!target) {
@@ -1183,14 +1765,15 @@ function enemy(e,dt) {
       if (other!==e && !other.entry && other.hp>0) repel(e,other,boss?.02:.34);
     }
     for (const box of g.props) {
-      if (box.hp>0 && repel(e,box,1)) {
+      if (box.hp>0 && repel(e,box,1) && !e.supply) {
+        if (box.id===8) continue;
         box.hp-=dt*(boss?480:105);
         if (box.hp<=0) damage(box,1,a,0);
       }
     }
   }
   confine(e);
-  if (dist(e,p)<e.r+p.r && kind!==4 && !e.stun && !e.wind) {
+  if (!e.supply && dist(e,p)<e.r+p.r && kind!==4 && !e.stun && !e.wind) {
     hurt(e.dmg,a);
     if (!p.dash && !e.rush) repel(e,p,.4);
   }
@@ -1214,6 +1797,7 @@ function updateBits(dt) {
 function finishBattle() {
   if (!g.p.hp) showStatus('lost');
   else if (g.p.pending) offerLevel();
+  else if (g.route) finishRoute();
   else if (!g.finish) { advanceWave(); openCamp(); }
   else if (g.stage===dock) { saveChapter('cold'); showStatus('cleared'); }
   else if (g.stage===coldStore) { saveChapter('lab'); showStory('manifest'); }
@@ -1233,6 +1817,8 @@ function update(dt) {
   nextWave(dt);
   if (mode!=='play') return;
   for (const prop of g.props) prop.flash=Math.max(0,prop.flash-dt);
+  if (g.route?.area==='cargo') moveTankers(dt);
+  if (g.stage?.id==='ship' && typeof stepWave==='function') stepWave(dt);
   player(dt);
   if (!g.finish) updateWeapons(dt);
   for (const e of g.mobs) if (e.hp>0 && !g.finish) enemy(e,dt);
