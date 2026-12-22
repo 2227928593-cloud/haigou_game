@@ -136,6 +136,7 @@ function startEndless() {
   checkpoint=null;
   g.endless=true; g.endlessWave=1; g.finish=0; g.metaSettled=false;
   g.milestoneMedals=0; g.node=null;
+  g.banked=0; g.bankedUnlocks=[]; g.defibUsed=false;
   g.p.hp=maxHP();
   setupStageProps(dock);
   advanceWave(0);
@@ -346,7 +347,10 @@ function finishRoute() {
     const wasBoss=finalWave();
     g.endlessWave++;
     g.finish=0; g.boss=null;
+    if (typeof bankEndless==='function') bankEndless();
+    if (typeof recordBest==='function') recordBest();
     if (wasBoss) {
+      g.defibUsed=false;
       g.p.hp=Math.min(maxHP(),g.p.hp+Math.round(maxHP()*.3));
       const nextStage=areas[endlessOrder[Math.floor((g.endlessWave-1)/5)%endlessOrder.length]];
       setupStageProps(nextStage);

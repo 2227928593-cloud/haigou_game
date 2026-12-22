@@ -265,7 +265,7 @@ function showRoutes(choices) {
     } else {
       const [mechanic,enemies,loot,file]=routeInfo[key];
       const special=key==='cold' && hero==='lin'?'断电红光，手摇风机 2 秒':key==='lab' && hero==='sheng'?'全频过载，声呐冷却减半':mechanic;
-      berth.innerHTML=(file?'<span class="scene" style="background-image:url('+file+'.png)"></span>':'<span class="scene deck">127</span>')+
+      berth.innerHTML=(file?'<span class="scene" style="background-image:url('+file+'.webp)"></span>':'<span class="scene deck">127</span>')+
         '<b class="no">0'+(i+1)+'</b><strong>'+areas[key].name.split(' · ')[0]+'</strong>'+
         facts([['场景',special],['敌群',enemies],['产出',loot,true]])+'<span class="go">前往</span>';
     }
@@ -367,7 +367,7 @@ function itemIcon(key) {
   if (index<0 && key==='flash') return atlasIcon(3,3,'');
   return index<0?atlasIcon(rewards.findIndex(r=>r[0]===key),3,''):atlasIcon(index,4,'field');
 }
-// Rail gun, launcher and flamethrower have painted art in the bottom row of loot.png.
+// Rail gun, launcher and flamethrower have painted art in the bottom row of the loot atlas.
 function gunPicture(id) {
   if (id>=2 && id<=4) return make('span','gunPic',atlasIcon(id+4,3,''));
   const icon=surface(150,96), ctx=icon.getContext('2d');

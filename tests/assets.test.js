@@ -25,9 +25,11 @@ test('样式表和页面引用的本地文件都存在，不加载外部资源',
 });
 
 test('dist 与根目录的运行文件一致，不一致时运行 node tools/sync-dist.js',()=>{
-  for (const file of require('../tools/sync-dist.js')) {
+  const {runtime,staleImages}=require('../tools/sync-dist.js');
+  for (const file of runtime) {
     const copy=path.join(root,'dist',file);
     assert.ok(existsSync(copy),'dist 缺少 '+file);
     assert.ok(readFileSync(path.join(root,file)).equals(readFileSync(copy)),file+' 未同步');
   }
+  assert.deepEqual(staleImages(),[]);
 });

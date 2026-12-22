@@ -1684,6 +1684,10 @@ function enemy(e,dt) {
     windup(e,'rage',.95); message('狂暴','海狗王   /   冲刺躲避弹幕',1.25);
     sound.fx('roar'); kick(6); dropMed(mapW/2,mapH/2+105);
   }
+  // The storm king arrives enraged, so its alert 3 guard needs a health trigger of its own.
+  if (kind===7 && g.rain && !e.alertGuard && getAlert()>=3 && e.hp<=e.max*rageAt) {
+    e.alertGuard=true; enterGroup([6]); sound.fx('roar');
+  }
   if (e.supply && !e.stun) {
     // Run along the quay instead of getting pinned at an edge.
     let dx=-Math.cos(a), dy=-Math.sin(a);

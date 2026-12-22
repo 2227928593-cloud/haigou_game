@@ -86,8 +86,8 @@ body:not(.touch) .touchControls, body.touch .pcControls, body:not(.touch) #rotat
 .pips { display:flex; gap:.25rem }
 .pips i { flex:1; height:.5rem; background:#0b1416 }
 .pips .on { background:var(--yellow) }
-.loot { display:block; aspect-ratio:1; width:100%; background:url(loot.png) 0 0/300% 300% no-repeat }
-.loot.field { background-image:url(field-items.png); background-size:400% 300% }
+.loot { display:block; aspect-ratio:1; width:100%; background:url(loot.webp) 0 0/300% 300% no-repeat }
+.loot.field { background-image:url(field-items.webp); background-size:400% 300% }
 .statIcon { width:6.5rem; height:6.5rem; stroke-width:2 }
 .facts { display:grid; gap:.3125rem; font-weight:500; line-height:1.4 }
 .facts span { display:grid; grid-template-columns:2.25rem 1fr; gap:.75rem }
@@ -147,7 +147,7 @@ article { min-height:100%; height:100%; display:flex; flex-direction:column }
 .crate { position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; overflow:hidden;; text-align:left; transition:flex-grow .18s ease-out }
 .crate.open { flex-grow:2.76; padding:.625rem }
 .pic { position:relative; display:block; flex:0 0 58%; overflow:hidden; background:#0b141666 }
-.crate .pic > i { position:absolute; top:0; left:50%; height:100%; aspect-ratio:1; transform:translateX(-50%); background:url(tapes.png) 0 0/300% 100% }
+.crate .pic > i { position:absolute; top:0; left:50%; height:100%; aspect-ratio:1; transform:translateX(-50%); background:url(tapes.webp) 0 0/300% 100% }
 .crate.open .pic > i { width:100%; height:auto; top:-12% }
 .pic canvas { position:absolute; inset:8% 0 0; width:100%; height:92%; object-fit:contain; image-rendering:pixelated }
 .crate .code { position:absolute; left:0; bottom:0; padding:.625rem .875rem; background:var(--white); color:var(--c1); font-size:1.25rem }
