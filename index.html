@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#030414">
+  <title>血潮 · BLOOD TIDE</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+  <main id="screen">
+    <section id="title" aria-label="血潮主菜单">
+      <div class="posterBox">
+        <img id="poster" src="bloodtide.png" alt="血潮" draggable="false">
+        <canvas id="surf" width="1280" height="720"></canvas>
+        <div class="rec"><i></i> REC <span id="tape">00:00:00</span></div>
+        <div class="subtitle">BLOOD TIDE</div>
+      </div>
+      <nav>
+        <button id="start" class="paint" disabled>
+          <svg viewBox="0 0 20 20"><path d="M3 1h3v2h3v2h3v2h3v2h3v2h-3v2h-3v2H9v2H6v2H3z"/></svg>开始游戏
+        </button>
+        <div class="links">
+          <button id="guide">
+            <svg viewBox="0 0 24 20"><path fill-rule="evenodd" d="M4 2h6v2h4V2h6v2h2v4h2v10h-4v-2h-2v-2H6v2H4v2H0V8h2V4h2z M6 5v2H4v2h2v2h2V9h2V7H8V5z M15 8v2h2V8z M18 5v2h2V5z"/></svg>操作说明
+          </button>
+          <b></b>
+          <button id="atlas">
+            <svg viewBox="0 0 22 20"><path fill-rule="evenodd" d="M0 2h2V0h7v2h4V0h7v2h2v16h-9v2H9v-2H0z M2 2v13h6v1h2V4H8V2z M20 2h-6v2h-2v12h2v-1h6z M3 5h5v2H3z M3 9h5v2H3z M14 5h5v2h-5z M14 9h5v2h-5z"/></svg>海狗图鉴
+          </button>
+        </div>
+        <div id="best"></div>
+      </nav>
+    </section>
+
+    <canvas id="game" width="1600" height="900" hidden aria-label="血潮 第一章 07 号码头"></canvas>
+
+    <aside id="tools">
+      <details id="settings">
+        <summary aria-label="震屏设置" title="震屏设置">
+          <svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 1h6v3l2 1 2-2 3 4-2 2v1h3v5h-3l-1 2 2 2-4 3-2-2v3H9v-3l-2-1-2 2-3-4 2-2H1v-5h3L5 8 3 6l4-3 2 2z M9 8h6v1h1v6h-1v1H9v-1H8V9h1z"/></svg>
+        </summary>
+        <label for="shake">震屏强度 <output id="strength"></output>
+          <input id="shake" type="range" min="0" max="100" step="5" value="25">
+          <small>调到 0 关闭震屏</small>
+        </label>
+      </details>
+      <button id="mute" aria-label="静音" title="静音 (M)">
+        <svg viewBox="0 0 24 24">
+          <path d="M1 9h4V7h2V5h2V3h3v18H9v-2H7v-2H5v-2H1z"/>
+          <path class="on" d="M14 8h2v2h2v4h-2v2h-2v-2h1v-4h-1zM17 4h2v2h2v3h2v6h-2v3h-2v2h-2v-3h2v-3h1v-4h-1V7h-2z"/>
+          <path class="off" d="M14 8h2v2h2v2h-2v2h-2v2h2v-2h2v-2h2v2h2v2h2v-2h-2v-2h-2v-2h2V8h-2v2h-2v2h-2v-2h-2z"/>
+        </svg>
+      </button>
+      <button id="rotate" aria-label="切换横屏" title="切换横屏">
+        <svg viewBox="0 0 24 24">
+          <path d="M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zm-6.25-.77c-.59-.59-1.54-.59-2.12 0L1.75 8.11c-.59.59-.59 1.54 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12L10.23 1.75zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.36zm-7.31.29C4.25 19.94 1.91 16.76 1.55 13H.05C.56 19.16 5.71 24 12 24l.66-.03-3.81-3.81-1.33 1.32z"/>
+        </svg>
+      </button>
+      <button id="full" aria-label="切换全屏" title="切换全屏 (F)">
+        <svg viewBox="0 0 24 24">
+          <path class="on" d="M2 2h8v3H5v5H2zM22 2v8h-3V5h-5V2zM22 22h-8v-3h5v-5h3zM2 22v-8h3v5h5v3z"/>
+          <path class="off" d="M10 10H2V7h5V2h3zM14 10V2h3v5h5v3zM14 14h8v3h-5v5h-3zM10 14v8H7v-5H2v-3z"/>
+        </svg>
+      </button>
+    </aside>
+
+    <section id="shade" hidden>
+      <article id="info" hidden>
+        <header><h1></h1><button class="close" title="返回 (Esc)" aria-label="返回">×</button></header>
+        <div id="instructions">
+          <p>1991 年，赤湾。守住码头、营救冷库工人，追查北岸研究所。<strong>留意敌人描边，黄转红时侧闪，变白即出招。</strong></p>
+          <div class="controls pcControls">
+            <div><kbd>W A S D</kbd>移动</div><div><kbd>鼠标左键</kbd>瞄准 · 按住连射</div>
+            <div><kbd>空格</kbd>冲刺 · 短暂无敌</div><div><kbd>右键 / Q</kbd>循环切枪 · 数字键直选</div>
+            <div><kbd>R</kbd>换弹 · 备弹无限</div><div><kbd>Esc</kbd>暂停 · 调整震屏</div>
+            <div><kbd>M</kbd>声音开关</div><div><kbd>F</kbd>全屏</div>
+          </div>
+          <div class="controls touchControls">
+            <div><kbd>左摇杆</kbd>360° 灵活走位</div><div><kbd>右摇杆</kbd>拖动瞄准 · 自动连射</div>
+            <div><kbd>冲刺键</kbd>闪避突进 · 短暂无敌</div><div><kbd>换弹键</kbd>手动换弹 · 备弹无限</div>
+            <div><kbd>切枪 / 武器栏</kbd>快速切换已购枪械</div><div><kbd>右上角 ⏸</kbd>暂停 · 震屏与声音</div>
+          </div>
+          <p class="hint">生存关坚持 30 或 60 秒。风机、声呐任务与首领战不限时。击杀赚金币，过关后强化属性、购买武器和部件。战术背带可增加携带上限。</p>
+        </div>
+        <div id="bestiary" hidden></div>
+      </article>
+      <article id="supply" hidden>
+        <div id="cleared"></div>
+        <h1>升级强化</h1>
+        <div id="choices"></div>
+        <div id="reroll" hidden>
+          <strong id="balance"></strong>
+          <button id="refresh" type="button">刷新选项</button>
+        </div>
+        <div id="pickHint">点击或按 1 / 2 / 3 领取一项，效果持续至本局结束</div>
+      </article>
+      <article id="camp" hidden>
+        <div id="campWave"></div>
+        <h1>战后整备</h1>
+        <div class="campPanels">
+          <section class="training">
+            <div class="profile">
+              <canvas id="face" width="96" height="90"></canvas>
+              <div><b id="rank"></b><span id="exp"></span></div>
+              <strong id="wallet"></strong>
+            </div>
+            <div class="campHeader">角色属性 <strong id="slots"></strong></div>
+            <div id="attributes"></div>
+            <div id="campHint"></div>
+          </section>
+          <section id="shop">
+            <div class="campHeader"><b id="shopTitle">战地商店</b><div id="shopNav"></div></div>
+            <div id="stock"></div>
+          </section>
+        </div>
+        <button class="paint" id="depart"></button>
+      </article>
+      <article id="story" hidden>
+        <div id="radio">
+          <div class="signal">● REC　1991.07.17　01:37　/　赤湾港</div>
+          <h1>第二章　赤湾冷库</h1>
+          <p>海狗王沉入海底。码头上，一部沾着血的对讲机突然响了。</p>
+          <blockquote>「07 号码头……还有人活着吗？这里是赤湾冷冻厂。」<br>
+            「我们被困在二号冷库了。排风系统停了，外面全是那些东西……」<br>
+            「等等，你听见了吗？」</blockquote>
+          <strong class="knocking">咚。　咚。　咚。</strong>
+          <p>「是三号冷库。可是……那间冷库上个星期就已经清空了。」</p>
+          <b>任务　恢复排风系统，救出幸存者。</b>
+        </div>
+        <div id="manifest" hidden>
+          <div class="signal">● REC　赤湾冷冻厂　/　02 号库</div>
+          <h1>第二章完成　冷库幸存者</h1>
+          <p>警报声停了。二号库门缓缓打开，三名工人走了出来。</p>
+          <blockquote>「三天前，有艘没名字的渔船送来一批货。没有检疫记录，也没有船员名单。」<br>
+            「我们打开货箱的时候，里面装的全是海狗。它们当时……明明已经死了。」</blockquote>
+          <div class="waybill"><b>赤湾港口运输管理处　/　AB-091</b>
+            <span>运输数量　127　　检疫状态　已豁免</span>
+            <span>北岸海洋研究所　→　赤湾冷冻厂</span>
+          </div>
+          <p>工人递来一张沾血的运输单。远处，汽笛声划破夜空。</p>
+          <b>任务　前往北岸研究所，查清这批货的来历。</b>
+        </div>
+        <div id="recording" hidden>
+          <div class="signal">● REC　1991.07.17　03:12　/　北岸海洋研究所</div>
+          <h1>第三章　北岸研究所</h1>
+          <p>大门敞开着。空无一人的值班室里，录音机还在转。</p>
+          <blockquote>「第 127 号实验体已完成声频适应。」<br>
+            「它们对病毒免疫，但会服从特定频率的指令。」<br>
+            「如果你听到了汽笛……千万别让它响完。」</blockquote>
+          <p>走廊尽头，传来了和冷库外一模一样的汽笛声。</p>
+          <b>任务　踏入声呐台诱敌，打断领鸣者的呼唤，切断广播。</b>
+        </div>
+        <div id="signalLost" hidden>
+          <div class="signal">■ STOP　北岸海洋研究所　/　广播中断</div>
+          <h1>第三章完成　寂静海岸</h1>
+          <p>领鸣者倒在广播台下。你拔掉电缆，捡起它颈环上刻着 127 的铜牌。</p>
+          <blockquote>运输记录 AB-091　/　放行指令<br>「货抵赤湾，以汽笛引导整群上岸。」</blockquote>
+          <p>你把录音带和运输记录装进背包。隔着碎裂的窗户，海面终于安静了。</p>
+          <b>几秒钟后，远海传来一声回应。</b>
+        </div>
+        <button id="readOn" class="paint"></button>
+      </article>
+      <article id="status" hidden>
+        <div id="eyebrow"></div>
+        <h1></h1>
+        <div id="result"></div>
+        <div id="loadout"></div>
+        <div id="statusNote"></div>
+        <button class="paint" id="primary"></button>
+        <button class="minor" id="retry">重新开始</button>
+        <button class="minor" id="home">返回主菜单</button>
+      </article>
+    </section>
+    <div class="crt"></div>
+  </main>
+
+  <section id="touchControls" hidden aria-label="触控操作">
+    <div id="touchTopRight">
+      <button id="touchRotate" type="button" aria-label="切换横竖屏" title="切换横屏">
+        <svg viewBox="0 0 24 24"><path d="M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zm-6.25-.77c-.59-.59-1.54-.59-2.12 0L1.75 8.11c-.59.59-.59 1.54 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12L10.23 1.75zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.36zm-7.31.29C4.25 19.94 1.91 16.76 1.55 13H.05C.56 19.16 5.71 24 12 24l.66-.03-3.81-3.81-1.33 1.32z"/></svg>
+      </button>
+      <button id="touchPause" type="button" aria-label="暂停游戏" title="暂停">
+        <svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+      </button>
+    </div>
+    <div id="touchWeapons" aria-label="快速切枪"></div>
+    <div id="touchDeck">
+      <div id="moveZone" class="joyZone" aria-label="移动摇杆">
+        <div class="joyBase">
+          <span class="joyDir up"></span><span class="joyDir dn"></span>
+          <span class="joyDir lt"></span><span class="joyDir rt"></span>
+          <div class="joyKnob"></div>
+        </div>
+      </div>
+      <div id="aimZone" class="joyZone" aria-label="瞄准与射击摇杆">
+        <div class="joyBase">
+          <svg class="joyReticle" viewBox="0 0 24 24"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5zM11 11h2v2h-2z"/></svg>
+          <div class="joyKnob"></div>
+        </div>
+      </div>
+      <div id="touchActions">
+        <button id="btnSwap" type="button" class="actBtn" aria-label="切换武器">
+          <svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3 1.4-1.4L21.8 8l-5.4 5.4L15 12l3-3H7V7zm10 10H6l3 3-1.4 1.4L2.2 16l5.4-5.4L9 12l-3 3h11v2z"/></svg>
+          <span id="swapLabel">切枪</span>
+        </button>
+        <button id="btnReload" type="button" class="actBtn" aria-label="换弹">
+          <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          <span id="reloadLabel">换弹</span>
+        </button>
+        <button id="btnDash" type="button" class="actBtn ready" aria-label="冲刺">
+          <svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+          <span id="dashLabel">冲刺</span>
+        </button>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <script src="sound.js"></script>
+  <script src="game.js"></script>
+  <script src="render.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
