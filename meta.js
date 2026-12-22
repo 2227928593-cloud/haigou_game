@@ -164,14 +164,14 @@ function recordBestiaryKill(kind,isMelee) {
     persistSave();
   }
 }
-function settleRunMeta(won) {
+function settleRunMeta(won,reachedWave=g?.endlessWave) {
   if (!g || g.metaSettled) return g?.lastReward||{medals:0,unlocks:[]};
   g.metaSettled=true;
   const unlocks=[...(g.bankedUnlocks||[])];
   if (g.maxCombo>=40 && !heroUnlocked('zhou')) {
     if (unlockHero('zhou',true)) unlocks.push('周记者');
   }
-  const wavesDone=g.endless?18+g.endlessWave-1:g.rush?g.bossKills:roundIndex()+Number(won);
+  const wavesDone=g.endless?18+reachedWave-1:g.rush?g.bossKills:roundIndex()+Number(won);
   const bossesDone=g.bossKills||0;
   const alertMult=1+currentAlert()*.25;
   const sampleMult=1+activeTalent('sample')*.08;
@@ -185,7 +185,7 @@ function settleRunMeta(won) {
     checkpoint.milestoneMedals=0;
   }
   metaSave.medals+=earned;
-  if (g.endless && g.endlessWave>metaSave.bestEndless) metaSave.bestEndless=g.endlessWave;
+  if (g.endless && reachedWave>metaSave.bestEndless) metaSave.bestEndless=reachedWave;
   if (g.rush && g.score>metaSave.bestRush) metaSave.bestRush=g.score;
   if (g.daily) {
     const prev=metaSave.daily[g.daily.date];
@@ -213,13 +213,14 @@ function settleRunMeta(won) {
   return g.lastReward;
 }
 
-// Bank an endless run after every wave: phones can kill the page without any closing event.
-// The run stays open, and the final report still shows everything it earned.
+// Save the next wave once, even if upgrades keep the cleared wave on screen.
 function bankEndless() {
-  if (!g?.endless || g.metaSettled) return;
-  const reward=settleRunMeta(false);
+  if (!g?.endless || g.metaSettled || g.bankedWave===g.endlessWave) return;
+  const reward=settleRunMeta(false,g.endlessWave+1);
+  g.bankedWave=g.endlessWave;
   g.banked=reward.medals; g.bankedUnlocks=reward.unlocks;
   g.metaSettled=false;
+  if (typeof recordBest==='function') recordBest();
 }
 
 // Endless runs only end on death, so leaving one early has to bank its progress.

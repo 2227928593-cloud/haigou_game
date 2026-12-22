@@ -718,11 +718,16 @@ function chip(text,x,y,bg,col,size=15,align='left') {
   return w;
 }
 function hudCrew(p) {
+  // The enlarged plate can cover the player at fan A. Include the status tags below it.
+  const near=p.x/mapScale<20+316*hudZoom+32 && p.y/mapScale<18+131*hudZoom+32;
+  if (near) c.globalAlpha=.18;
   rect(20,18,316,98,UI.ink);
+  c.globalAlpha=1;
   const low=p.hp<=30, w=digits(p.hp,34,44,38,low?'#ff6b54':UI.white);
   const w2=digits('/ '+maxHP(),42+w,48,21,UI.grey);
   if (p.shield) type('护盾 +'+p.shield,56+w+w2,48,15,UI.shield);
   digits('LV.'+p.level,322,46,22,UI.yellow,'right');
+  if (near) c.globalAlpha=.18;
   const share=p.hp/maxHP();
   for (let i=0;i<10;i++) {
     const x=34+i*29;

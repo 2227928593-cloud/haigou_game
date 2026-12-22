@@ -1806,8 +1806,10 @@ function updateBits(dt) {
 }
 function finishBattle() {
   if (!g.p.hp) showStatus('lost');
-  else if (g.p.pending) offerLevel();
-  else if (g.route) finishRoute();
+  else if (g.p.pending) {
+    if (g.endless && typeof bankEndless==='function') bankEndless();
+    offerLevel();
+  } else if (g.route) finishRoute();
   else if (!g.finish) { advanceWave(); openCamp(); }
   else if (g.stage===dock) { saveChapter('cold'); showStatus('cleared'); }
   else if (g.stage===coldStore) { saveChapter('lab'); showStory('manifest'); }

@@ -345,10 +345,9 @@ function finishRoute() {
   }
   if (g.endless) {
     const wasBoss=finalWave();
+    if (typeof bankEndless==='function') bankEndless();
     g.endlessWave++;
     g.finish=0; g.boss=null;
-    if (typeof bankEndless==='function') bankEndless();
-    if (typeof recordBest==='function') recordBest();
     if (wasBoss) {
       g.defibUsed=false;
       g.p.hp=Math.min(maxHP(),g.p.hp+Math.round(maxHP()*.3));

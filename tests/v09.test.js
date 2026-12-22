@@ -330,6 +330,38 @@ scenario('无尽每过一波就入账，直接关页面不丢进度，阵亡显�
   assert.equal(metaSave.medals,before+12);
 });
 
+scenario('无尽普通波在首次强化前入账，多次选取、整备和阵亡都不重发',()=>{
+  startTape('chen'); g.route.act=2; g.wave=5; g.bossKills=3; showStatus('won');
+  const before=metaSave.medals;
+  startEndless(); mode='play'; g.p.pending=2; g.p.level+=2;
+  g.elapsed=timeLimit(); nextWave(2);
+  assert.equal(mode,'level'); assert.equal(roundIndex(),19);
+  assert.equal(loadSave().medals,before+3); assert.equal(loadSave().bestEndless,2);
+  assert.ok(takeStat(0)); finishBattle();
+  assert.equal(mode,'level'); assert.equal(loadSave().medals,before+3);
+  chooseLevels();
+  assert.equal(mode,'camp'); assert.equal(roundIndex(),20);
+  assert.equal(loadSave().medals,before+3);
+  g.p.hp=0; finishBattle();
+  assert.equal(g.lastReward.medals,3); assert.equal(loadSave().medals,before+3);
+});
+
+scenario('无尽首领波过关时先发波次与首领奖励，选完强化才换图',()=>{
+  startTape('chen'); g.route.act=2; g.wave=5; g.bossKills=3; showStatus('won');
+  startEndless();
+  for (let i=0;i<4;i++) finishRoute();
+  const before=metaSave.medals;
+  mode='play'; nextWave(3); g.boss.entry=0;
+  damage(g.boss,g.boss.max*5,0,0);
+  assert.ok(g.finish>0); assert.ok(g.p.pending>0); update(2);
+  assert.equal(mode,'level'); assert.equal(roundIndex(),23); assert.equal(g.stage,dock);
+  const earned=before+38+g.milestoneMedals;
+  assert.equal(loadSave().medals,earned); assert.equal(loadSave().bestEndless,6);
+  chooseLevels();
+  assert.equal(roundIndex(),24); assert.equal(g.stage,coldStore);
+  settleQuit(); assert.equal(loadSave().medals,earned); assert.equal(g.lastReward.medals,50);
+});
+
 scenario('每日的警戒词条不写入警戒徽章，铜牌倍率不变',()=>{
   let date;
   for (let day=1;!date;day++) if (dailyConfig('202612'+pad(day)).modIndex===4) date='202612'+pad(day);

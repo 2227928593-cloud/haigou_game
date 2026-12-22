@@ -57,6 +57,7 @@ function titleScreen(dt) {
 function panel(id) {
   $('#itemInfo').hidden=true;
   $('#receipt').textContent='';
+  $('#title').hidden=true;
   $('#shade').hidden=false;
   for (const article of $('#shade').children) article.hidden=article.id!==id;
   $('#shade').scrollTop=0;
@@ -156,9 +157,10 @@ function renderTapes() {
 function pickHero(hero) {
   // Spending medals only happens on the priced button in the archive.
   if (!heroUnlocked(hero)) { openArchive('unlocks',()=>selectTape(selectRush)); return; }
-  if (hero===pickedHero) return;
-  pickedHero=hero; sound.fx('rack');
-  renderTapes();
+  if (hero!==pickedHero) {
+    pickedHero=hero; sound.fx('rack');
+    renderTapes();
+  }
   $('#departTape').focus({preventScroll:true});
 }
 function selectTape(rush=false) {
@@ -168,6 +170,7 @@ function selectTape(rush=false) {
   mode='select'; panel('selection'); sound.fx('rack');
   $('#selection h1').textContent=selectRush?'首领连战':'选择录像带';
   renderRunMods(); renderTapes();
+  $('#departTape').focus({preventScroll:true});
 }
 function departTape() {
   if (mode!=='select') return;
