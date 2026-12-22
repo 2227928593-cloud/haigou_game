@@ -1,14 +1,14 @@
 const $ = s=>document.querySelector(s);
 const canvas=$('#game'), c=canvas.getContext('2d',{alpha:false});
 const pier=new Image(), seals=new Image(), hunter=new Image();
-pier.src='pier.png'; seals.src='seals.png'; hunter.src='hunter.png';
+pier.src='pier.webp'; seals.src='seals.webp'; hunter.src='hunter.webp';
 const freezer=new Image(), iceSeals=new Image();
-freezer.src='coldstore.png'; iceSeals.src='ice-seals.png';
+freezer.src='coldstore.webp'; iceSeals.src='ice-seals.webp';
 const laboratory=new Image(), mutants=new Image(), labSeals=new Image();
-laboratory.src='research-lab.png'; mutants.src='mutants.png'; labSeals.src='lab-seals.png';
+laboratory.src='research-lab.webp'; mutants.src='mutants.webp'; labSeals.src='lab-seals.webp';
 const crew=new Image(),tapes=new Image(),yard=new Image();
-yard.src='cargo-yard.png';
-crew.src='crew.png'; tapes.src='tapes.png';
+yard.src='cargo-yard.webp';
+crew.src='crew.webp'; tapes.src='tapes.webp';
 const enemies=[], items=[], players=[];
 const heroIndex=()=>Object.keys(characters).indexOf(g.route.hero);
 function surface(w,h) {

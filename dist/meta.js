@@ -167,7 +167,7 @@ function recordBestiaryKill(kind,isMelee) {
 function settleRunMeta(won) {
   if (!g || g.metaSettled) return g?.lastReward||{medals:0,unlocks:[]};
   g.metaSettled=true;
-  const unlocks=[];
+  const unlocks=[...(g.bankedUnlocks||[])];
   if (g.maxCombo>=40 && !heroUnlocked('zhou')) {
     if (unlockHero('zhou',true)) unlocks.push('周记者');
   }
@@ -199,7 +199,8 @@ function settleRunMeta(won) {
     const rec=metaSave.records[hero]||(metaSave.records[hero]={endings:[],maxAlert:-1,rawBest:-1});
     const ending=g.stage===ship?'ship':g.stage===researchLab?'lab':'dock';
     if (!rec.endings.includes(ending)) rec.endings.push(ending);
-    const al=currentAlert();
+    // Badges follow the level the player chose, not a daily modifier that borrows its rules.
+    const al=g.alert||0;
     if (al>rec.maxAlert) rec.maxAlert=al;
     if (g.rawMode && al>rec.rawBest) rec.rawBest=al;
     if (!g.daily && al>=metaSave.maxAlert && metaSave.maxAlert<5) {
@@ -208,8 +209,17 @@ function settleRunMeta(won) {
     }
   }
   persistSave();
-  g.lastReward={medals:earned,milestone:g.milestoneMedals||0,unlocks};
+  g.lastReward={medals:earned+(g.banked||0),milestone:g.milestoneMedals||0,unlocks};
   return g.lastReward;
+}
+
+// Bank an endless run after every wave: phones can kill the page without any closing event.
+// The run stays open, and the final report still shows everything it earned.
+function bankEndless() {
+  if (!g?.endless || g.metaSettled) return;
+  const reward=settleRunMeta(false);
+  g.banked=reward.medals; g.bankedUnlocks=reward.unlocks;
+  g.metaSettled=false;
 }
 
 // Endless runs only end on death, so leaving one early has to bank its progress.

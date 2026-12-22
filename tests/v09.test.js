@@ -314,6 +314,54 @@ scenario('无尽副首领装卸长在没有油罐车的码头不带重甲，货�
   assert.ok(g.props.some(b=>b.id===8));
 });
 
+scenario('无尽每过一波就入账，直接关页面不丢进度，阵亡显示总收入且不重复发放',()=>{
+  startTape('chen'); g.route.act=2; g.wave=5; g.bossKills=3; showStatus('won');
+  const before=metaSave.medals;
+  startEndless();
+  for (let i=0;i<4;i++) finishRoute();
+  const stored=loadSave();
+  assert.equal(stored.bestEndless,5);
+  assert.equal(stored.medals,before+12);
+  assert.equal(g.metaSettled,false);
+  showStatus('lost');
+  assert.equal(metaSave.medals,before+12);
+  assert.equal(g.lastReward.medals,12);
+  finishRoute(); settleQuit();
+  assert.equal(metaSave.medals,before+12);
+});
+
+scenario('每日的警戒词条不写入警戒徽章，铜牌倍率不变',()=>{
+  let date;
+  for (let day=1;!date;day++) if (dailyConfig('202612'+pad(day)).modIndex===4) date='202612'+pad(day);
+  startDaily(date); g.route.act=2; g.wave=5; g.bossKills=3; g.stage=researchLab;
+  assert.equal(currentAlert(),2);
+  assert.equal(settleRunMeta(true).medals,Math.round(159*1.5));
+  const rec=metaSave.records[g.route.hero];
+  assert.equal(rec.maxAlert,0); assert.equal(rec.rawBest,0); assert.equal(metaSave.maxAlert,0);
+});
+
+scenario('雨夜海狗王在警戒 3 降到 60% 血时召唤一次金刺，警戒 2 不召唤',()=>{
+  for (const alert of [2,3]) {
+    startTape('chen',{alert}); g.route.act=2; g.rain=true; g.props=[];
+    g.wave=5; g.wait=0; nextWave(3);
+    const king=g.boss, elites=()=>g.mobs.filter(e=>e.kind===6).length;
+    king.entry=0; assert.ok(king.rage);
+    king.hp=king.max*.7; enemy(king,.01); assert.equal(elites(),0);
+    king.hp=king.max*.6; enemy(king,.01); enemy(king,.01);
+    assert.equal(elites(),alert>=3?1:0);
+  }
+});
+
+scenario('除颤进入无尽和每次换地图时恢复，同一张地图只触发一次',()=>{
+  metaSave.talents.defib=1; startTape('chen'); g.route.act=2;
+  const fall=()=>{ g.finish=0; g.p.inv=0; g.p.shield=0; hurt(9999,0); return g.p.hp>0; };
+  assert.ok(fall()); assert.ok(!fall());
+  startEndless(); assert.ok(fall()); assert.ok(!fall());
+  g.p.hp=maxHP(); finishRoute(); assert.ok(!fall());
+  g.p.hp=maxHP(); g.endlessWave=5; g.wave=4; finishRoute();
+  assert.equal(g.stage,coldStore); assert.ok(fall()); assert.ok(!fall());
+});
+
 scenario('经典模式开局应用生命与资金血清，章节重试不重复发放',()=>{
   newGame(); assert.equal(g.p.hp,80); assert.equal(g.p.coins,0);
   metaSave.talents.blood=5; metaSave.talents.fund=5;

@@ -265,7 +265,7 @@ function showRoutes(choices) {
     } else {
       const [mechanic,enemies,loot,file]=routeInfo[key];
       const special=key==='cold' && hero==='lin'?'断电红光，手摇风机 2 秒':key==='lab' && hero==='sheng'?'全频过载，声呐冷却减半':mechanic;
-      berth.innerHTML=(file?'<span class="scene" style="background-image:url('+file+'.png)"></span>':'<span class="scene deck">127</span>')+
+      berth.innerHTML=(file?'<span class="scene" style="background-image:url('+file+'.webp)"></span>':'<span class="scene deck">127</span>')+
         '<b class="no">0'+(i+1)+'</b><strong>'+areas[key].name.split(' · ')[0]+'</strong>'+
         facts([['场景',special],['敌群',enemies],['产出',loot,true]])+'<span class="go">前往</span>';
     }
@@ -367,7 +367,7 @@ function itemIcon(key) {
   if (index<0 && key==='flash') return atlasIcon(3,3,'');
   return index<0?atlasIcon(rewards.findIndex(r=>r[0]===key),3,''):atlasIcon(index,4,'field');
 }
-// Rail gun, launcher and flamethrower have painted art in the bottom row of loot.png.
+// Rail gun, launcher and flamethrower have painted art in the bottom row of the loot atlas.
 function gunPicture(id) {
   if (id>=2 && id<=4) return make('span','gunPic',atlasIcon(id+4,3,''));
   const icon=surface(150,96), ctx=icon.getContext('2d');
@@ -580,10 +580,12 @@ function renderCamp() {
 
 /* Pause, death, chapter clear and victory */
 function recordBest() {
-  if (g.score<=best) return false;
-  best=g.score;
-  try { localStorage.setItem('blood-tide-best',String(best)); } catch {}
-  return true;
+  // Endless saves the score after every wave, so the run remembers that it set the record.
+  if (g.score>best) {
+    best=g.score; g.newBest=true;
+    try { localStorage.setItem('blood-tide-best',String(best)); } catch {}
+  }
+  return !!g.newBest;
 }
 const epilogues={
   chen:['老陈关掉广播，在静下来的岸边点起救援灯。','老陈松开最后一根缆绳，把幸存者送出港口。','老陈把 127 号渔船沉入外海，潮声第一次彻底安静。'],
