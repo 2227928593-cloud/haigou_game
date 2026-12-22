@@ -40,7 +40,7 @@
    - **货架权限**（2 级）：Lv.1 商店刷新费用 −25%，Lv.2 额外获得每关首次刷新免费。
    - **急救除颤**（1 级）：每幕限 1 次濒死清除敌弹、击退附近敌人并以 50% 生命复活。
    - **样本提取**（5 级）：每级局外铜牌结算 +8%（满级 +40%）。
-3. **角色解密**　可用铜牌提前解锁大壮与周记者。在选角界面点击未解密的录像带会转到这里，确认后才扣铜牌。
+3. **角色解密**　可用铜牌提前解锁大壮与周记者。选角时先点录像带选中角色，再点「出发」开始。点击未解密的录像带会转到这里，确认后才扣铜牌。
 4. **暗线档案与图鉴里程碑**：累计击杀各类海狗达三档里程碑（普通怪 20/80/200、精英 5/20/50、首领 1/3/8）自动获得 15/25/40 铜牌奖励，部分敌人还会解锁 1991 年赤湾港调查档案碎片。
 
 在**选角界面**可开启「录像带原档模式」，屏蔽全部基因血清加成，按角色记录原档通关的最高警戒等级。
@@ -176,6 +176,6 @@
 
 单局内的等级、金币、属性、道具、武器部件、进化和章节重试记录仅在本局有效；返回主菜单、重新开局或刷新页面会重置。最高分（`blood-tide-best`）、震屏（`blood-tide-shake`）、操作设置（`blood-tide-controls`）以及赤湾档案室局外存档（`blood-tide-save`，含铜牌、角色解锁、基因血清、图鉴击杀、通关记录、警戒进度、无尽/连战/每日战绩）由浏览器本地保存，换浏览器、换文件路径或清理浏览数据后可能无法沿用。
 
-游戏用原生 HTML、CSS、JavaScript、Canvas 2D 和 Web Audio 实现。运行脚本按 `sound.js` → `game.js` → `campaign.js` → `meta.js` → `render.js` → `main.js` 顺序加载。分发时复制整个 [dist](dist/) 文件夹，双击其中的 [index.html](dist/index.html)。共 22 个运行文件，包含 1 个 HTML、1 个 CSS、6 个 JS 和 14 个 PNG。`patch.json` 仅用于项目根目录的 Patch 校验和发布。
+游戏用原生 HTML、CSS、JavaScript、Canvas 2D 和 Web Audio 实现。运行脚本按 `sound.js` → `game.js` → `campaign.js` → `meta.js` → `render.js` → `screens.js` → `main.js` 顺序加载。分发时复制整个 [dist](dist/) 文件夹，双击其中的 [index.html](dist/index.html)。共 30 个运行文件，包含 1 个 HTML、1 个 CSS、7 个 JS、14 个 PNG、2 个 JPG，以及 `fonts` 里的 4 个字体和授权文本。修改根目录文件后运行 `node tools/sync-dist.js` 同步。`patch.json` 仅用于项目根目录的 Patch 校验和发布。
 
 开发说明见 [HANDOVER.md](HANDOVER.md)，后续策划案见 [DESIGN_ROADMAP.md](DESIGN_ROADMAP.md)。美术资料见 [场景与角色提示词](archive/prompts/blood-tide-art.md)、[补给图标提示词](archive/prompts/blood-tide-loot.md)、[冷库美术提示词](archive/prompts/blood-tide-coldstore.md) 和 [研究所与新增海狗提示词](archive/prompts/blood-tide-lab.md)。

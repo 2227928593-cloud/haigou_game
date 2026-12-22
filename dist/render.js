@@ -136,7 +136,7 @@ function drawShipFloor() {
     ink.fillStyle='#161c27'; ink.fillRect(x,top,3,bottom-top);
   }
   ink.strokeStyle='#ffb938'; ink.lineWidth=6; ink.strokeRect(left+4,top+4,right-left-8,bottom-top-8);
-  ink.fillStyle='#52f5ff22'; ink.font='900 180px monospace'; ink.textAlign='center'; ink.textBaseline='middle';
+  ink.fillStyle='#52f5ff22'; ink.font='180px "BT Stencil","Arial Black",sans-serif'; ink.textAlign='center'; ink.textBaseline='middle';
   ink.fillText('127',mapW/2,mapH/2);
 }
 function clearFloor() {
@@ -196,15 +196,10 @@ function glow(x,y,r,rgb,strength) {
 }
 const cream='#fff4d5', ice='#68faff', gold='#ffdc4d', pink='#ff3052', dark='#08071e';
 function label(text,x,y,size,col=cream,align='center',style='bold',stroke=0) {
-  c.font=style+' '+size+'px "Microsoft YaHei", sans-serif';
+  c.font=style+' '+size+'px "BT Text","Microsoft YaHei","PingFang SC",sans-serif';
   c.textAlign=align; c.textBaseline='middle';
   if (stroke) { c.strokeStyle=dark; c.lineWidth=stroke; c.lineJoin='round'; c.strokeText(text,x,y); }
   c.fillStyle=col; c.fillText(text,x,y);
-}
-function digits(n,x,y,size,col=cream,align='left') {
-  c.font='italic 900 '+size+'px Consolas,monospace';
-  c.textAlign=align; c.textBaseline='middle';
-  c.fillStyle=col; c.fillText(n,x,y);
 }
 function shadow(x,y,r) {
   c.fillStyle='#0c0521a0'; c.beginPath(); c.ellipse(x,y,r,r*.42,0,0,TAU); c.fill();
@@ -700,138 +695,176 @@ function drawFX() {
   }
   for (const t of g.texts) {
     c.globalAlpha=Math.min(1,t.life*3);
-    label(t.text,t.x,t.y-(.72-t.life)*51,t.size+Math.max(0,t.life-.57)*39,t.color,'center','italic 900',4);
+    label(t.text,t.x,t.y-(.72-t.life)*51,t.size+Math.max(0,t.life-.57)*39,t.color,'center','900',4);
   }
   c.globalAlpha=1;
 }
-function plate(x,y,w,h) {
-  c.save(); c.translate(x,y); c.transform(1,0,-.17,1,0,0);
-  rect(0,0,w,h,'#08061ce8'); c.restore();
+// The HUD keeps to flat plates in the corners so telegraphs in the middle stay readable.
+const UI={ink:'#0b1416',steel:'#1d353b',white:'#edf3f0',grey:'#a9bfbf',red:'#cf2f1a',yellow:'#ffc71f',shield:'#6fd6e4'};
+function type(text,x,y,size,col=UI.white,align='left',face='BT Text') {
+  c.font=(face==='BT Text'?'900 ':face==='BT Number'?'700 ':'')+size+'px "'+face+'","BT Text","Microsoft YaHei","PingFang SC",sans-serif';
+  c.textAlign=align; c.textBaseline='middle';
+  c.fillStyle=col; c.fillText(text,x,y);
+  return c.measureText(text).width;
 }
-function hud() {
-  const p=g.p, mag=capacity(p.gun);
-  // Health, round, score
-  plate(21,13,394,51);
-  rect(18,11,54,54,'#100a22');
-  rect(20,13,50,50,'#ad2346');
-  sprite(g.route?players[heroIndex()]:items[3],45,39,50);
-  label('生命',84,29,15,cream,'left');
-  digits(p.hp+' / '+maxHP(),250,30,19,p.hp<=30?pink:cream,'right');
-  rect(84,44,166,11,'#4a233f'); rect(84,44,166*p.hp/maxHP(),11,p.hp<=30?'#ff243f':'#ff455e');
-  if (p.shield) {
-    rect(84,56,166*p.shield/(has('echo')?50:30),4,ice);
-    label('护盾 +'+p.shield,84,81,17,ice,'left',900,4);
+const digits=(n,x,y,size,col,align)=>type(n,x,y,size,col,align,'BT Number');
+// Draws a plate sized to its text and returns the width used.
+function chip(text,x,y,bg,col,size=15,align='left') {
+  c.font='900 '+size+'px "BT Text","Microsoft YaHei","PingFang SC",sans-serif';
+  const w=c.measureText(text).width+20, h=size+13;
+  const left=align==='center'?x-w/2:align==='right'?x-w:x;
+  rect(left,y,w,h,bg);
+  type(text,left+w/2,y+h/2+1,size,col,'center');
+  return w;
+}
+function hudCrew(p) {
+  rect(20,18,316,98,UI.ink);
+  const low=p.hp<=30, w=digits(p.hp,34,44,38,low?'#ff6b54':UI.white);
+  const w2=digits('/ '+maxHP(),42+w,48,21,UI.grey);
+  if (p.shield) type('护盾 +'+p.shield,56+w+w2,48,15,UI.shield);
+  digits('LV.'+p.level,322,46,22,UI.yellow,'right');
+  const share=p.hp/maxHP();
+  for (let i=0;i<10;i++) {
+    const x=34+i*29;
+    rect(x,66,26,14,'#3a2422'); rect(x,66,26*clamp(share*10-i,0,1),14,UI.red);
   }
-  for(let i=1;i<10;i++) line(84+16.6*i,43,82+16.6*i,56,dark,2);
-  digits('LV.'+p.level,268,30,19,g.levelFlash?gold:ice);
-  digits(p.xp+'/'+xpNeeded(),394,31,15,cream,'right');
-  rect(268,44,126,11,'#183854'); rect(268,44,126*p.xp/xpNeeded(),11,ice);
-  if (p.pending && !g.clear && !g.finish) label('关后强化 ×'+p.pending,331,83,17,gold,'center','900',4);
-  const touch=touchInput.active;
-  const land=isLandscapeView();
-  const compact=touch && land;
-  const left=compact?870:913, right=compact?1088:1270;
-  plate(left,14,right-left,49);
-  circle(left+24,38,12,'#ff8b25'); circle(left+24,36,11,gold);
-  circle(left+24,36,8,'#d47e14',2); rect(left+22,31,4,10,'#fff9ad');
-  digits(p.coins,left+46,40,(compact?22:24)+(g.coinFlash?4:0),gold);
-  if (!compact) label('得分',1065,39,16,gold,'left');
-  digits(String(g.score).padStart(7,'0'),right-(compact?10:21),40,compact?26:30,cream,'right');
-  if(g.combo>1) {
-    const end=right-(compact?10:32);
-    label(g.combo+' 连杀',end,89,24,gold,'right','italic 900',5);
-    rect(end-98,107,98,4,dark); rect(end-98,107,98*g.chain/2.8,4,gold);
-  }
+  if (p.shield) rect(34,62,287*p.shield/(has('echo')?50:30),3,UI.shield);
+  rect(34,92,287,6,UI.steel); rect(34,92,287*p.xp/xpNeeded(),6,UI.yellow);
+  let x=20;
+  const tag=(text,bg,col)=>{ x+=chip(text,x,122,bg,col,14)+4; };
+  if (p.pending && !g.clear && !g.finish) tag('关后强化 ×'+p.pending,UI.yellow,UI.ink);
+  if (getAlert()>0) tag('警戒 '+getAlert(),UI.red,UI.white);
+  if (g.rawMode && !g.daily) tag('原档',UI.ink,UI.white);
+  if (g.daily) tag('每日 '+g.daily.date,UI.ink,UI.white);
+  if (g.evidence>0 && !g.endless && !g.rush) tag('线索 ×'+g.evidence,UI.ink,UI.white);
+}
+function hudCenter() {
   if (g.boss) {
     const bosses=g.endless?g.mobs.filter(e=>e.boss && e.hp>0):[g.boss];
     bosses.forEach((b,i)=>{
-      const y=11+i*54;
-      plate(435,y,417,52);
-      const armor=b.kind!==g.stage.boss?'':b.kind===14?(b.armor?'　重甲 −65%':'　已破甲'):b.kind===9?(b.armor?'   /   冰甲 −70%':'   /   已破甲'):'';
-      const name=b.kind===g.stage.boss?bossName():breeds[b.kind][0].replace('首领 · ','');
-      label(waveLabel()+'  /  '+name+(b.rage?'   /   狂暴':'')+armor,640,y+18,17,b.armor?ice:b.rage?pink:cream);
-      rect(449,y+33,382,10,'#391e38'); rect(449,y+33,Math.max(0,b.hp/b.max)*382,10,pink);
-      for(let j=1;j<8;j++) rect(449+382/8*j,y+33,2,10,dark);
+      // Enlarged corner plates reach the middle, so the boss bar moves below them.
+      const y=(hudZoom>1?160:18)+i*60;
+      const armor=b.kind!==g.stage.boss?'':b.kind===14?(b.armor?'重甲 −65%':'已破甲'):b.kind===9?(b.armor?'冰甲 −70%':'已破甲'):'';
+      rect(400,y,480,54,UI.ink);
+      type((b.kind===g.stage.boss?bossName():breeds[b.kind][0].replace('首领 · ','')),416,y+18,19);
+      type([b.rage?'狂暴':'',armor].filter(Boolean).join('　')||waveLabel(),864,y+18,15,b.armor?UI.shield:b.rage?'#ff8a75':UI.grey,'right');
+      rect(416,y+34,448,10,'#3a2422'); rect(416,y+34,448*Math.max(0,b.hp/b.max),10,UI.red);
+      for (let k=1;k<8;k++) rect(416+56*k-1,y+34,2,10,UI.ink);
     });
+    return;
+  }
+  const title=g.rush || g.endless?waveLabel():(g.route?'第 '+(g.route.act+1)+' 幕　':'')+missionName()+'　'+(g.wave+1)+' / '+(bossWave()+1);
+  c.font='900 15px "BT Text","Microsoft YaHei","PingFang SC",sans-serif';
+  const w=Math.max(220,c.measureText(title).width+36), limit=timeLimit();
+  rect(640-w/2,18,w,limit?74:34,UI.white);
+  type(title,640,36,15,UI.ink,'center');
+  if (limit) {
+    const seconds=Math.ceil(limit-g.elapsed);
+    digits(pad(Math.floor(seconds/60))+':'+pad(seconds%60),640,69,44,seconds<=5?UI.red:UI.ink,'center');
+    rect(640-w/2,92,w,6,UI.ink); rect(640-w/2,92,w*(1-g.elapsed/limit),6,UI.red);
+  }
+  const goal=hudGoal();
+  if (goal) chip(goal,640,limit?106:60,UI.yellow,UI.ink,17,'center');
+}
+function hudGoal() {
+  if (pendingFan()) return g.outage?'手摇风机 '+(g.wave?'B':'A')+'　'+Math.min(2,g.fanHold).toFixed(1)+' / 2 秒':g.wave?'前往右上方启动风机 B':'前往左上方启动风机 A';
+  if (pendingSonar()) return g.wave?'进入右侧 B 台，击杀噪鳍解除干扰':'进入左侧 A 台，启动声呐';
+  return '';
+}
+function hudScore(p,right) {
+  const score=g.score.toLocaleString('en-US');
+  c.font='700 32px "BT Number","BT Text",sans-serif';
+  const sw=c.measureText(score).width, cw=c.measureText(p.coins).width, w=sw+cw+82;
+  rect(right-w,18,w,52,UI.ink);
+  circle(right-w+25,44,9+(g.coinFlash?3:0),UI.yellow);
+  digits(p.coins,right-w+42,46,32,UI.yellow);
+  digits(score,right-16,46,32,UI.white,'right');
+  if (g.combo>1) {
+    const nw=c.measureText(g.combo).width;
+    rect(right-nw-74,78,nw+74,40,UI.red);
+    digits(g.combo,right-nw-60,99,34); type('连杀',right-14,99,17,UI.white,'right');
+    rect(right-nw-74,118,(nw+74)*g.chain/2.8,4,UI.white);
+  }
+}
+function hudWeapon(p) {
+  const mag=capacity(p.gun), ammo=p.ammo[p.gun], name=gunName(p.gun)+(overdrive()?' 过载':'');
+  let x=20;
+  if (!touchInput.active) g.armory.forEach((id,i)=>{ x+=chip((i+1)+' '+gunName(id),x,606,id===p.gun?UI.white:UI.ink,id===p.gun?UI.red:UI.white,14)+4; });
+  c.font='900 24px "BT Text","Microsoft YaHei","PingFang SC",sans-serif';
+  const nw=c.measureText(name).width, few=!melee(p.gun) && !device(p.gun) && mag<=12;
+  const body=p.reload>0 || melee(p.gun)?96:few?mag*17+88:200;
+  rect(20,640,nw+body+44,62,UI.ink);
+  type(name,36,672,24,overdrive() || g.evolved.includes(p.gun)?UI.yellow:UI.white);
+  x=nw+56;
+  if (melee(p.gun)) type('近战',x,672,18,UI.grey);
+  else if (p.reload>0) {
+    const f=1-p.reload/reloadTime(p.gun);
+    type(device(p.gun)?'冷却中':'换弹中',x,664,16,UI.yellow);
+    rect(x,682,80,6,UI.steel); rect(x,682,80*f,6,UI.yellow);
   } else {
-    plate(515,11,254,42);
-    label(g.stage.name,534,33,15,cream,'left');
-    const roundLabel=g.rush || g.endless?waveLabel():(g.route?'幕'+(g.route.act+1)+' · ':'第 ')+(g.wave+1)+' / '+(bossWave()+1)+' 关';
-    label(roundLabel,755,33,15,gold,'right');
-    if (timeLimit()) {
-      const seconds=Math.ceil(timeLimit()-g.elapsed);
-      plate(573,56,134,34);
-      label('生存  '+pad(Math.floor(seconds/60))+':'+pad(seconds%60),640,73,20,seconds<=5?gold:ice);
-      rect(573,87,134*(1-g.elapsed/timeLimit()),3,ice);
-    }
-    if (pendingFan()) {
-      const goal=g.outage?'手摇风机 '+(g.wave?'B':'A')+'　'+Math.min(2,g.fanHold).toFixed(1)+' / 2 秒':g.wave?'前往右上方启动风机 B':'前往左上方启动风机 A';
-      label(goal,640,g.route?110:77,19,gold,'center',900,5);
-    } else if (pendingSonar()) {
-      label(g.wave?'进入右侧 B 台，击杀噪鳍解除干扰':'进入左侧 A 台，启动声呐',640,g.route?110:77,19,gold,'center',900,5);
-    }
+    if (few) for (let i=0;i<mag;i++) rect(x+i*17,656,13,30,i<ammo?UI.yellow:'#3b4c50');
+    else { rect(x,664,112,14,'#3b4c50'); rect(x,664,112*ammo/mag,14,ammo<mag*.28?UI.red:UI.yellow); }
+    x+=(few?mag*17:112)+10;
+    const w=digits(ammo,x,673,38);
+    digits('/ '+mag,x+w+6,677,22,UI.grey);
   }
-  const tags=[];
-  if (getAlert()>0) tags.push('警戒 '+getAlert());
-  if (g.rawMode) tags.push('原档');
-  if (g.daily) tags.push('每日 '+g.daily.date);
-  if (g.evidence>0 && !g.endless && !g.rush) tags.push('线索 ×'+g.evidence);
-  if (tags.length) label(tags.join(' · '),24,80,13,gold,'left',900,3);
-  // Weapon and dash
-  plate(25,655,272,50);
-  c.save(); c.translate(42,681); c.scale(1.24,1.24); gunArt(p.gun); c.restore();
-  label(gunName(p.gun),114,674,g.evolved.includes(p.gun)?14:17,g.evolved.includes(p.gun)?gold:cream,'left');
-  label(overdrive()?'过载 +45%':'范围 '+reach(p.gun),115,694,14,overdrive()?gold:ice,'left');
-  if (melee(p.gun)) label('近战',244,680,20,ice);
-  else if (p.reload) label(device(p.gun)?'冷却中':'换弹中',236,682,17,gold);
-  else {
-    digits(pad(p.ammo[p.gun]),191,682,mag>99?23:30,p.ammo[p.gun]<mag*.28?pink:gold);
-    digits('/'+pad(mag),237,683,20);
-  }
-  if (!touch) {
-    plate(1063,657,207,47);
-    label('空格',1080,674,15,cream,'left'); label('冲刺',1124,674,15,ice,'left');
-    rect(1078,689,163,5,'#2e3656'); rect(1078,689,163*(1-p.dashCd/dashDelay()),5,ice);
-    if(p.dashCd>0) digits(p.dashCd.toFixed(1),1240,676,18,ice,'right');
-    else label('»»',1241,671,25,ice,'right');
-  }
-  if (g.time<7 && g.stage===dock) {
-    c.globalAlpha=clamp(7-g.time,0,1);
-    const ty=touch && land?602:665;
-    plate(369,ty,553,35);
-    const hint=controls.touch==='manual'?'左摇杆移动   拖动右摇杆瞄准射击':controls.touch==='single'?
-      '单手移动   自动瞄准射击   右侧冲刺 / 换弹 / 切枪':'左摇杆移动   自动射击   拖动右摇杆接管瞄准';
-    label(touch?hint:'WASD 移动    左键射击    2 霰弹枪    R 换弹    Esc 暂停 / 设置',640,ty+19,16);
-    c.globalAlpha=1;
-  } else if (!touch && g.owned.length>2) {
-    const width=g.armory.length*110;
-    plate(648-width/2,663,width,36);
-    g.armory.forEach((id,i)=>label((i+1)+' '+gunName(id),640-width/2+i*110+55,682,16,id===p.gun?gold:'#c0b9d1'));
-  }
+}
+function hudDash(p) {
+  rect(1082,640,178,62,UI.ink);
+  type('冲刺',1098,662,21); type(p.dashCd>0?p.dashCd.toFixed(1)+' 秒':'空格',1244,662,15,UI.grey,'right');
+  rect(1098,682,146,8,UI.steel); rect(1098,682,146*(1-p.dashCd/dashDelay()),8,p.dashCd>0?UI.yellow:UI.white);
+}
+function hudBanner(p) {
   if (g.clear>0 || (g.finish>0 && p.hp>0)) {
     const left=g.clear || g.finish;
     const progress=1-left/(g.clear?clearDuration:bossClearDuration);
     const next=p.pending?'待选强化 ×'+p.pending:g.finish?'战绩结算':'战地商店';
     c.save();
     c.globalAlpha=Math.min(1,progress*6);
-    rect(0,0,1280,720,'#08051a66');
-    c.translate(640,300+18*(1-c.globalAlpha));
-    plate(-235,-60,470,120);
-    rect(-235,-60,470,3,gold);
-    rect(-235,57,470*progress,3,ice);
-    label(waveLabel()+'　'+(timeLimit()?'生存成功':'清场完毕'),0,-14,36,gold,'center','italic 1000');
-    label((g.harvest?'收获 +'+g.harvest+' 金币与经验　·　':'')+next,0,28,20,cream);
+    rect(0,0,W,H,'#0b141699');
+    c.translate(640,310);
+    rect(-260,-66,520,132,UI.white); rect(-260,60,520*progress,6,UI.red);
+    type(timeLimit()?'生存成功':'清场完毕',0,-18,54,UI.red,'center','BT Display');
+    type((g.harvest?'收获 +'+g.harvest+' 金币与经验　':'')+'下一步：'+next,0,34,18,UI.ink,'center');
     c.restore();
-  } else if (g.bannerTime>0 && !g.finish && !(g.boss?.kind===9 && (g.boss.wind || g.boss.rush))) {
-    c.save();
-    const nearBanner=g.p.y<228*mapScale && Math.abs(g.p.x-mapW/2)<185*mapScale;
-    c.globalAlpha=Math.min(nearBanner?.24:1,g.bannerTime*3);
-    c.translate(640,144); c.rotate(-.04);
-    plate(-146,-27,299,76);
-    label(g.banner,0,0,32,gold,'center','italic 1000');
-    label(g.sub,0,30,15);
-    c.restore();
+    return;
   }
+  if (g.bannerTime<=0 || g.finish || (g.boss?.kind===9 && (g.boss.wind || g.boss.rush))) return;
+  const y=18+(g.boss?66+(g.endless?60:0)+(hudZoom>1?142:0):hudGoal()?128:94)*(g.boss?1:hudZoom);
+  c.save();
+  const near=g.p.y<(y+110)*mapScale && Math.abs(g.p.x-mapW/2)<230*mapScale;
+  c.globalAlpha=Math.min(near?.24:1,g.bannerTime*3);
+  c.font='900 26px "BT Text","Microsoft YaHei","PingFang SC",sans-serif';
+  const w1=c.measureText(g.banner).width;
+  c.font='900 15px "BT Text","Microsoft YaHei","PingFang SC",sans-serif';
+  const w=Math.max(w1,c.measureText(g.sub).width)+48;
+  rect(640-w/2,y,w,42,UI.red); rect(640-w/2,y+42,w,30,UI.ink);
+  type(g.banner,640,y+22,26,UI.white,'center'); type(g.sub,640,y+58,15,UI.white,'center');
+  c.restore();
+}
+// A portrait phone shows the canvas about 390px wide, so main.js enlarges the corner plates there.
+let hudZoom=1;
+function zoomed(x,y,draw) {
+  c.save(); c.translate(x,y); c.scale(hudZoom,hudZoom); c.translate(-x,-y);
+  draw(); c.restore();
+}
+function hud() {
+  const p=g.p, touch=touchInput.active, deck=touch && isLandscapeView();
+  zoomed(20,18,()=>hudCrew(p));
+  if (g.boss) hudCenter(); else zoomed(640,18,hudCenter);
+  // Landscape touch buttons cover the lower corners and the top right.
+  const right=deck?1088:1260;
+  zoomed(right,18,()=>hudScore(p,right));
+  if (!deck) zoomed(20,702,()=>hudWeapon(p));
+  if (!touch) hudDash(p);
+  if (g.time<7 && g.stage===dock && !g.boss) {
+    c.globalAlpha=clamp(7-g.time,0,1);
+    const hint=controls.touch==='manual'?'左摇杆移动，拖动右摇杆瞄准射击':controls.touch==='single'?
+      '单手移动，自动瞄准射击，右侧冲刺、换弹、切枪':'左摇杆移动，自动射击，拖动右摇杆接管瞄准';
+    chip(touch?hint:'WASD 移动　左键射击　数字键切枪　R 换弹　Esc 暂停',640,deck?590:662,UI.ink,UI.white,16,'center');
+    c.globalAlpha=1;
+  }
+  hudBanner(p);
 }
 function reticle() {
   const p=g.p;
