@@ -284,3 +284,41 @@ scenario('警戒 1–5 血速、变招、刷新、狂暴护卫、医疗及蓄力
     windup(a,'charge',.22); assert.equal(a.wind,lv===5?.2:.22);
   }
 });
+
+scenario('中途退出无尽按到达进度结算一次，普通局退出不发铜牌',()=>{
+  startTape('chen'); g.wave=3;
+  settleQuit();
+  assert.equal(metaSave.medals,0); assert.equal(g.metaSettled,false);
+  g.route.act=2; g.wave=5; g.bossKills=3; showStatus('won');
+  const before=metaSave.medals;
+  startEndless(); g.endlessWave=20; g.bossKills=8;
+  settleQuit();
+  assert.equal(metaSave.bestEndless,20);
+  const paid=metaSave.medals;
+  assert.ok(paid>before);
+  settleQuit(); showStatus('lost');
+  assert.equal(metaSave.medals,paid);
+  assert.equal(JSON.parse(localStorage.getItem(SAVE_KEY)).bestEndless,20);
+});
+
+scenario('无尽副首领装卸长在没有油罐车的码头不带重甲，货场主首领保留重甲',()=>{
+  startTape('chen'); startEndless();
+  g.endlessWave=30; setupStageProps(dock); advanceWave(4); nextWave(3);
+  const second=g.mobs.find(e=>e.kind===14);
+  assert.ok(g.boss.kind===7 && second);
+  assert.equal(second.armor,false);
+  second.entry=0; const hp=second.hp;
+  damage(second,100,0,0); assert.equal(second.hp,hp-100);
+  g.endlessWave=15; setupStageProps(cargo); advanceWave(4); nextWave(3);
+  assert.ok(g.boss.kind===14 && g.boss.armor);
+  assert.ok(g.props.some(b=>b.id===8));
+});
+
+scenario('经典模式开局应用生命与资金血清，章节重试不重复发放',()=>{
+  newGame(); assert.equal(g.p.hp,80); assert.equal(g.p.coins,0);
+  metaSave.talents.blood=5; metaSave.talents.fund=5;
+  newGame();
+  assert.equal(g.p.hp,105); assert.equal(g.p.hp,maxHP()); assert.equal(g.p.coins,75);
+  g.p.coins=40; saveChapter('cold'); newGame(checkpoint);
+  assert.equal(g.p.coins,40); assert.equal(g.p.hp,105);
+});

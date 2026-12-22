@@ -8,18 +8,21 @@
 
 「经典 30 关」保留原战役。07 号码头、赤湾冷库、北岸研究所各有 10 关，共 23 关计时生存、2 关风机、2 关声呐和 3 场首领战。共 10 种普通海狗、金刺精英、3 个首领、7 种武器、16 项玩家属性、7 种通用道具，冷库和研究所各有 3 项专属强化。
 
-根目录使用普通脚本共享全局绑定，按页面中的顺序加载：`sound.js` → `game.js` → `campaign.js` → `meta.js` → `render.js` → `main.js`。无需构建，请保留双击 HTML 离线运行的能力。
+根目录使用普通脚本共享全局绑定，按页面中的顺序加载：`sound.js` → `game.js` → `campaign.js` → `meta.js` → `render.js` → `screens.js` → `main.js`。无需构建，请保留双击 HTML 离线运行的能力。
 
 | 文件 | 职责与常改位置 |
 | --- | --- |
-| [index.html](index.html)、[style.css](style.css) | 菜单、选角与难度词条栏、赤湾档案室四标签页、设置、图鉴、升级、整备和结算（含无尽/每日战报按钮）。布局以游戏容器为基准 |
+| [index.html](index.html)、[style.css](style.css) | 页面结构与全部样式。`html[data-layout]` 为 wide、phone（手机横屏）或 tall（竖屏），尺寸用 rem，1rem 在 1280×720 下为 16px |
 | [sound.js](sound.js) | Web Audio 合成音效和音乐。首次交互后解锁，新增事件从 `sound.fx` 接入（V0.9.0 新增 `flash` 闪光与 `revive` 除颤复活音效） |
 | [game.js](game.js) | `dock`、`coldStore`、`researchLab` 配置波次，`rng` 可种子化随机，`newGame` 初始化，`saveChapter` 保存章节记录，`update` 推进战斗（含 `stepWave` 巨浪与 `defib` 复活），`breeds[15]` 母体 000 号 AI，警戒 1–5 钩子，`earn` 结算，`buyItem` 交易（含大壮近战限制） |
 | [campaign.js](campaign.js) | `characters`（5 角色）和 `startTape`/`startDaily`/`startBossRush`/`startEndless` 开局入口，`areas.ship` 渔船与 `initWaveHaz`/`stepWave` 巨浪物理，`canEnterShip`/`actRoutes` 动态追加第三终点，`crate`/`archiveNode` 专属事件，`finishRoute` 处理分岔、连战与无尽推进 |
 | [meta.js](meta.js) | `blood-tide-save` 局外存档、`TALENT_DEFS` 5 项基因血清、`HERO_UNLOCKS`、`ALERT_DESCS`、`DAILY_MODS`、`LORE_FILES`、`recordBestiaryKill` 图鉴里程碑与解锁、`settleRunMeta` 铜牌/记录结算、`mulberry32` 每日确定性 PRNG |
 | [render.js](render.js) | `prepareArt` 裁切精灵与程序化绘制大壮（`players[3]`）、周记者（`players[4]`）、母体 000 号（`enemies[15]`），`drawShipFloor` 渔船甲板，巨浪预告与席卷特效，`hud` 警戒/原档/每日/证据/无尽/连战徽标 |
-| [main.js](main.js) | 游戏模式、输入（含 `Digit1-5` 选角、`Digit1-3` 选路）、动画帧、四标签档案室界面、奖励和整备界面、五角色三结局尾声、最高分及震屏设置 |
+| [screens.js](screens.js) | 全部 DOM 界面：主菜单、选角、档案室、海图与事件、升级、整备、剧情、暂停与结算，以及五角色三结局尾声 |
+| [main.js](main.js) | 键鼠与触控输入、`layout()` 布局判断与根字号、设置、动画帧和素材加载 |
 | 根目录 PNG | bloodtide 封面、pier 码头、coldstore 冷库、research-lab 研究所、hunter 主角与道具、seals、ice-seals、mutants 和 lab-seals 敌人、loot 与 field-items 道具图标、tapes 选角、crew 角色与装卸长、cargo-yard 货场 |
+| seal.jpg、harbor.jpg | 从 bloodtide 封面裁出的主菜单海狗与结算码头 |
+| [fonts](fonts/)、[tools](tools/) | 离线字体子集与授权文本。`build-fonts.py` 重新打包字体，`sync-dist.js` 同步 dist |
 
 ## 运行流程与容易改错的地方
 
@@ -85,6 +88,22 @@ g.owned 是已拥有武器，g.armory 是随身武器，数字键按装备顺序
 | 描边与变招 | 观察钩爪第二次蓄力和裂晶三向分裂，确认没有预测轨迹。叩门者描边变红时侧闪，静音下仍能判断锁向 |
 | 研究所 | 检查免费三选一与重试，前两关分别踏入 A、B 台。击杀噪鳍解除干扰。首领长鸣时启动声呐，应眩晕 3 秒且无增援。击杀后查看结局与总战绩 |
 | 结束与重开 | 从头开始应恢复一级、初始生命、零金币和初始武器 |
+
+### V0.9.0 后续修复与界面整理
+
+- **无尽离场结算**：`leaveRun()`（main.js）在返回主菜单和重选录像带时调用 `settleQuit()`（meta.js），未结算的无尽局按当前进度入账一次。普通局中途离开仍不发铜牌。直接关闭页面不会触发结算。
+- **副首领重甲**：`enterGroup` 只给当前地图的主首领加重甲或冰甲。码头无尽双首领中的装卸长没有油罐车可撞，因此不带重甲。
+- **经典模式血清**：`newGame` 在经典开局补满含血清加成的生命，并发放启动资金。章节重试沿用快照，不重复发放。
+- **选角解密**：点击未解密录像带只跳转到「角色解密」，扣铜牌仅发生在档案室的标价按钮。`openArchive(tab, back)` 的 `back` 决定返回菜单还是选角。
+
+### 界面重构 · 集装箱喷码
+
+- **视觉**：红漆瓦楞箱体、白色喷码、铅封和出港单。颜色变量在 style.css 开头，黄色只用于金币、选中项和主要数值。
+- **字体**：正文 `BT Text`、大标题 `BT Display`、数字 `BT Number`、箱号 `BT Stencil`，都是只含游戏用字的子集。标题字体没有易读的数字，含数字的文字用正文或数字字体。**新增界面文字后要重跑 `tools/build-fonts.py`**，否则 `tests/assets.test.js` 会列出缺字。
+- **选角**：`pickHero` 只选中角色，`departTape` 才开局。键盘 1–5 选人，回车出发。
+- **HUD**：render.js 的 `hudCrew`、`hudCenter`、`hudScore`、`hudWeapon`、`hudDash`、`hudBanner` 各画一块。竖屏手机由 `hudZoom` 放大到 1.35 倍。触控横屏不画左下武器栏，由触控按钮显示。
+- **布局**：`body.force-landscape` 旋转整个舞台，并使用 phone 布局。
+- **验证**：测试 73/73。用脚本点击真实按钮跑完老陈、阿声、周记者、大壮、每日、经典 30 关、首领连战和无尽至第 35 波，战斗由脚本强制击杀，只验证界面流程，不代表难度。截图检查 1920×1080、1280×720、1024×768、844×390、667×375、390×844 与强制横屏。未做真机试玩。
 
 ### V0.9.0 本地验收记录
 

@@ -301,7 +301,13 @@ function newGame(saved,route=saved?.route) {
       resetSonar();
       message(g.stage.name,'进入左侧 A 台，诱敌聚集后开火',2.4);
     } else if (!route) message(g.stage.name,'恢复排风系统，救出幸存者',2.4);
-  } else checkpoint=null;
+  } else {
+    checkpoint=null;
+    if (!route) {
+      p.hp=maxHP();
+      p.coins=getTalent('fund')*15;
+    }
+  }
   if (route) configureAct(!saved);
   for (const [x,y,id] of g.stage.props) {
     const drum=id===6;
@@ -352,7 +358,7 @@ function enterGroup(group,fromSide) {
     const boss=isBoss;
     if (kind===14 || kind===15) { x=mapW/2; y=pierEdge.top+r; }
     if (kind===9 || kind===13) { x=mapW*(kind===9?.65:.5); y=pierEdge.top+r; }
-    g.mobs.push({kind,x,y,r,hp,max:hp,speed,dmg,value,boss,armor:kind===9 || kind===14,entry:boss?1.08:.65,age:rand(0,6),
+    g.mobs.push({kind,x,y,r,hp,max:hp,speed,dmg,value,boss,armor:(kind===9 || kind===14) && kind===g.stage.boss,entry:boss?1.08:.65,age:rand(0,6),
       vx:0,vy:0,flash:0,stun:0,cool:rand(.65,1.2),wind:0,rush:0,move:'',a:0,
       face:x<g.p.x?1:-1,side:rng()<.5?-1:1,action:0,rage:false});
     if (kind===6) { message('精英来袭','金刺   /   冲撞后当心尖刺'); sound.fx('roar'); }

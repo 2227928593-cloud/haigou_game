@@ -8,8 +8,8 @@ const TALENT_DEFS={
   sample:{name:'样本提取',max:5,costs:[30,55,90,135,190],desc:lv=>lv?'局外铜牌结算 +'+lv*8+'%':'每级铜牌收益 +8%'}
 };
 const HERO_UNLOCKS={
-  zhuang:{cost:120,hint:'累计近战击杀 150 只海狗，或消耗 120 铜牌解密'},
-  zhou:{cost:150,hint:'通关任意录像带或单局 40 连杀，或消耗 150 铜牌解密'}
+  zhuang:{cost:120,free:'近战击杀 150 只',hint:'累计近战击杀 150 只海狗，或消耗 120 铜牌解密'},
+  zhou:{cost:150,free:'通关或 40 连杀',hint:'通关任意录像带或单局 40 连杀，或消耗 150 铜牌解密'}
 };
 const ALERT_DESCS=[
   '警戒 0 · 标准赤潮',
@@ -210,6 +210,12 @@ function settleRunMeta(won) {
   persistSave();
   g.lastReward={medals:earned,milestone:g.milestoneMedals||0,unlocks};
   return g.lastReward;
+}
+
+// Endless runs only end on death, so leaving one early has to bank its progress.
+function settleQuit() {
+  if (g?.endless && !g.metaSettled) settleRunMeta(false);
+  else if (g) persistSave();
 }
 
 // Deterministic PRNG for Daily Seeded Challenge.
