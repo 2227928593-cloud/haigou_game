@@ -747,7 +747,7 @@ function hud() {
     bosses.forEach((b,i)=>{
       const y=11+i*54;
       plate(435,y,417,52);
-      const armor=b.kind===14?(b.armor?'　重甲 −65%':'　已破甲'):b.kind===9?(b.armor?'   /   冰甲 −70%':'   /   已破甲'):'';
+      const armor=b.kind!==g.stage.boss?'':b.kind===14?(b.armor?'　重甲 −65%':'　已破甲'):b.kind===9?(b.armor?'   /   冰甲 −70%':'   /   已破甲'):'';
       const name=b.kind===g.stage.boss?bossName():breeds[b.kind][0].replace('首领 · ','');
       label(waveLabel()+'  /  '+name+(b.rage?'   /   狂暴':'')+armor,640,y+18,17,b.armor?ice:b.rage?pink:cream);
       rect(449,y+33,382,10,'#391e38'); rect(449,y+33,Math.max(0,b.hp/b.max)*382,10,pink);

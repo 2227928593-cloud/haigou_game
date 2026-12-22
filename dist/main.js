@@ -33,15 +33,20 @@ shakeInput.oninput=()=>{
 document.addEventListener('pointerdown',e=>{
   if (!settings.contains(e.target)) settings.open=false;
 });
+let artLoaded=0, artTotal=1;
 function showBest() {
   const parts=[];
+  if (artLoaded<artTotal) parts.push('载入素材 '+artLoaded+' / '+artTotal);
   if (best) parts.push('最高分 '+String(best).padStart(7,'0'));
   if (typeof metaSave!=='undefined') {
     parts.push('127号铜牌 '+metaSave.medals);
     if (metaSave.maxAlert>0) parts.push('最高警戒 '+metaSave.maxAlert);
     if (metaSave.bestEndless>0) parts.push('无尽第 '+(18+metaSave.bestEndless)+' 波');
   }
-  $('#best').textContent=parts.join('　·　');
+  $('#best').replaceChildren(...parts.map(text=>{
+    const chip=document.createElement('span');
+    chip.textContent=text; return chip;
+  }));
 }
 function titleScreen(dt) {
   tapeTime+=dt;
@@ -152,7 +157,7 @@ function resume() {
   updateTouchVisibility();
   prev=performance.now();
 }
-let selectRush=false, archiveTab='tapes';
+let selectRush=false, archiveTab='tapes', archiveBack=menu;
 function renderRunMods() {
   const box=$('#runMods');
   if (!box || typeof metaSave==='undefined') return;
@@ -195,7 +200,8 @@ function selectTape(rush=false) {
     tape.classList.toggle('locked',!unlocked);
     const gear=actor.loadout.map(id=>tapeGuns[id].name).concat(hero==='sheng'?[decoyItem[1]]:hero==='zhuang'?['重臂击退']:hero==='zhou'?['闪光致盲']:[]);
     const portrait=i<3?'<span class="portrait" style="background-position:'+i*50+'% 23%"><small>TAPE–0'+(i+1)+'</small></span>':'<span class="portrait custom"><small>TAPE–0'+(i+1)+'</small></span>';
-    const foot=unlocked?('专属 · '+actor.path+'<b>▶</b>'):('未解密 · '+HERO_UNLOCKS[hero].hint);
+    const foot=unlocked?'专属 · '+actor.path+'<b>▶</b>':
+      '<span>'+HERO_UNLOCKS[hero].free+'</span><span>或 '+HERO_UNLOCKS[hero].cost+' 铜牌解密<b>▶</b></span>';
     tape.innerHTML=portrait+
       '<span class="tapeLabel"><b>'+actor.name+'</b> '+actor.role+'<strong>'+(selectRush?dock.name:areas[actor.area].name)+'</strong></span>'+
       '<span class="tapeText"><b>'+gear.join(' + ')+'</b><span>'+actor.bonus+'</span><span>'+actor.cost+'</span></span>'+
@@ -207,8 +213,8 @@ function selectTape(rush=false) {
     }
     tape.onclick=()=>{
       if (!unlocked) {
-        if (unlockHero(hero)) { sound.fx('buy'); selectTape(selectRush); }
-        else { sound.fx('click'); openArchive('unlocks'); }
+        // Spending medals only happens on the priced button in the archive.
+        openArchive('unlocks',()=>selectTape(selectRush));
         return;
       }
       if (selectRush) { startBossRush(hero); offerLevel(); }
@@ -217,8 +223,13 @@ function selectTape(rush=false) {
     $('#tapes').append(tape);
   });
 }
-function openArchive(tab=archiveTab) {
+function meter(value,max) {
+  return '<span class="meter"><i style="width:'+Math.min(100,100*value/max)+'%"></i></span>';
+}
+function openArchive(tab=archiveTab,back=archiveBack) {
   if ($('#start').disabled) return;
+  archiveBack=back;
+  $('#closeArchive').textContent=back===menu?'返回菜单':'返回选角';
   archiveTab=tab; mode='archive'; panel('archive'); sound.fx('click');
   $('#medalCount').textContent=metaSave.medals;
   const tabs=[['tapes','录像带柜'],['talents','基因血清'],['unlocks','角色解密'],['lore','暗线档案']];
@@ -246,7 +257,7 @@ function openArchive(tab=archiveTab) {
     Object.entries(TALENT_DEFS).forEach(([key,def])=>{
       const lv=metaSave.talents[key]||0, maxed=lv>=def.max, cost=maxed?0:def.costs[lv];
       const card=document.createElement('div'); card.className='archCard'+(maxed?' done':'');
-      card.innerHTML='<h3>'+def.name+'<small>LV.'+lv+' / '+def.max+'</small></h3><p>'+def.desc(lv)+'</p>';
+      card.innerHTML='<h3>'+def.name+'<small>LV.'+lv+' / '+def.max+'</small></h3><span class="pips">'+Array.from({length:def.max},(_,i)=>'<i'+(i<lv?' class="on"':'')+'></i>').join('')+'</span><p>'+def.desc(lv)+'</p>';
       const btn=document.createElement('button');
       btn.textContent=maxed?'已满级':'注射血清 · '+cost+' 铜牌';
       btn.disabled=maxed || metaSave.medals<cost;
@@ -257,7 +268,8 @@ function openArchive(tab=archiveTab) {
     for (const [hero,info] of Object.entries(HERO_UNLOCKS)) {
       const unlocked=heroUnlocked(hero), actor=characters[hero];
       const card=document.createElement('div'); card.className='archCard'+(unlocked?' done':'');
-      card.innerHTML='<h3>'+actor.name+'<small>'+actor.role+'</small></h3><p>'+actor.bonus+'</p><p>'+info.hint+'</p>';
+      card.innerHTML='<h3>'+actor.name+'<small>'+actor.role+'</small></h3><p>'+actor.bonus+'</p><p>'+info.hint+'</p>'+
+        (hero==='zhuang' && !unlocked?meter(metaSave.meleeKills,150)+'<p>近战击杀 '+metaSave.meleeKills+' / 150</p>':'');
       const btn=document.createElement('button');
       btn.textContent=unlocked?'已解密':'立即解密 · '+info.cost+' 铜牌';
       btn.disabled=unlocked || metaSave.medals<info.cost;
@@ -269,7 +281,7 @@ function openArchive(tab=archiveTab) {
       const kills=metaSave.kills[kind]||0, tiers=milestoneTiers(kind);
       const stage=tiers.filter(t=>kills>=t).length;
       const card=document.createElement('div'); card.className='archCard'+(stage?' done':'');
-      card.innerHTML='<h3>'+b[0]+'<small>击杀 '+kills+'</small></h3><p>里程碑：'+tiers.map((t,i)=>kills>=t?'✓'+t:t).join(' / ')+'</p>';
+      card.innerHTML='<h3>'+b[0]+'<small>击杀 '+kills+'</small></h3>'+meter(kills,tiers[Math.min(stage,2)])+'<p>里程碑：'+tiers.map((t,i)=>kills>=t?'✓'+t:t).join(' / ')+'</p>';
       if (LORE_FILES[kind]) {
         const lore=document.createElement('div'); lore.className='loreBox';
         lore.textContent=stage>0?LORE_FILES[kind]:'[需达成第 1 档里程碑解锁 1991 档案]';
@@ -332,8 +344,12 @@ function start() {
   canvas.setAttribute('aria-label','血潮 第一章 07 号码头');
   newGame(); resume(); sound.fx('rack');
 }
+function leaveRun() {
+  if (g?.endless && !g.metaSettled) recordBest();
+  settleQuit();
+}
 function menu() {
-  if (g) persistSave();
+  leaveRun();
   checkpoint=null;
   mode='menu'; release();
   settings.open=false;
@@ -523,15 +539,16 @@ function openCamp() {
   renderCamp();
 }
 function renderCamp() {
+  const p=g.p;
   renderKit($('#myItems'));
   $('#attributes').replaceChildren();
   for (const [key,[label]] of Object.entries(attributes)) {
     const row=document.createElement('div');
     row.className='statRow';
+    row.classList.toggle('zero',key!=='hp' && !p.stats[key]);
     row.innerHTML='<span>'+label+'</span><strong>'+displayStat(key)+'</strong>';
     $('#attributes').append(row);
   }
-  const p=g.p;
   $('#rank').textContent='LV.'+p.level+'   ·   '+p.hp+' / '+maxHP()+' HP';
   $('#exp').textContent='经验  '+p.xp+' / '+xpNeeded();
   $('#wallet').textContent=p.coins+' 金币';
@@ -676,6 +693,28 @@ $('#depart').onclick=()=>{
   if (has('shield')) g.p.shield=30;
   resume();
 };
+function recordBest() {
+  if (g.score<=best) return false;
+  best=g.score;
+  try { localStorage.setItem('blood-tide-best',String(best)); } catch {}
+  return true;
+}
+// Headline numbers sit in a grid. Story and reward lines follow underneath.
+function renderResult(record,notes) {
+  const tally=document.createElement('div');
+  tally.className='tally';
+  for (const [label,value,hot] of [[record?'新纪录':'得分',g.score,record],['击杀',g.kills],['最高连杀',g.maxCombo],
+    ['等级','LV.'+g.p.level],['金币',g.p.coins],['携带',g.armory.length+' / '+g.slots]]) {
+    const cell=document.createElement('div'), name=document.createElement('span'), number=document.createElement('b');
+    name.textContent=label; number.textContent=value;
+    cell.classList.toggle('record',!!hot);
+    cell.append(name,number); tally.append(cell);
+  }
+  $('#result').replaceChildren(tally,...notes.map(([kind,text])=>{
+    const line=document.createElement('p');
+    line.className=kind; line.textContent=text; return line;
+  }));
+}
 function showStatus(state) {
   mode=state; panel('status');
   const paused=state==='pause', won=state==='won', cleared=state==='cleared';
@@ -683,20 +722,14 @@ function showStatus(state) {
   const chapter=g.route?'本幕':g.stage===researchLab?'研究所':'冷库';
   settings.open=false;
   renderKit($('#loadout'),paused);
-  const record=!paused && g.score>best;
-  if (record) {
-    best=g.score;
-    try { localStorage.setItem('blood-tide-best',String(best)); } catch {}
-  }
+  const record=!paused && recordBest(), notes=[];
   const reward=!paused && !cleared && typeof settleRunMeta==='function'?settleRunMeta(won):null;
   $('#eyebrow').textContent=(g.route?characters[g.route.hero].name+'　/　'+(g.rush?'首领连战':g.endless?'无尽狂潮':'第 '+(g.route.act+1)+' 幕')+'　':'赤湾   /   ')+g.stage.name+'   ·   '+waveLabel();
   $('#status h1').textContent=paused?'已暂停':cleared?'码头守住了':won?'信号已切断':'葬身血潮';
-  $('#result').textContent=(record?'新纪录  ':'得分  ')+g.score+'     击杀  '+g.kills+'     最高连杀  '+g.maxCombo
-    +'\nLV.'+g.p.level+'     金币  '+g.p.coins+'     携带  '+g.armory.length+'/'+g.slots;
   if (won && g.route) {
     if (g.rush) {
       $('#status h1').textContent='四首领制霸';
-      $('#result').textContent+='\n赤湾港四头首领全部击破，铁证归档。';
+      notes.push(['epilogue','赤湾港四头首领全部击破，铁证归档。']);
     } else {
       const shipEnd=g.stage===ship, lab=g.stage===researchLab;
       const epilogues={
@@ -707,17 +740,17 @@ function showStatus(state) {
         zhou:['周记者拍下 127 号铜牌特写，连夜发回头版电传。','周记者在逃生艇上护住胶卷盒，拍下燃烧的码头。','周记者在 127 号甲板完成全部取证，真相再也压不住了。']
       };
       $('#status h1').textContent=shipEnd?'真结局 · 远海回声':lab?'寂静海岸':'血夜逃生';
-      $('#result').textContent+='\n'+epilogues[g.route.hero][shipEnd?2:lab?0:1]+(g.audioKey && !shipEnd?'　耳机里响起 127 号的汽笛。':'');
+      notes.push(['epilogue',epilogues[g.route.hero][shipEnd?2:lab?0:1]+(g.audioKey && !shipEnd?'　耳机里响起 127 号的汽笛。':'')]);
     }
   }
   if (reward) {
-    $('#result').textContent+='\n进度铜牌 +'+reward.medals+(reward.milestone?'　里程碑已入账 +'+reward.milestone:'')+(reward.unlocks.length?'　新解锁：'+reward.unlocks.join('、'):'');
+    notes.push(['medals','进度铜牌 +'+reward.medals+(reward.milestone?'　里程碑已入账 +'+reward.milestone:'')+(reward.unlocks.length?'　新解锁：'+reward.unlocks.join('、'):'')]);
   }
   if (g.daily) {
     const mod=DAILY_MODS[g.daily.modIndex];
-    $('#result').textContent+='\n每日 '+g.daily.date+'　'+mod.pos+' / '+mod.neg;
-    if (!paused) $('#result').textContent+='　当日最高 '+metaSave.daily[g.daily.date].score;
+    notes.push(['daily','每日 '+g.daily.date+'　'+mod.pos+' / '+mod.neg+(paused?'':'　当日最高 '+metaSave.daily[g.daily.date].score)]);
   }
+  renderResult(record,notes);
   $('#endlessBtn').hidden=!(won && g.route && !g.endless && !g.rush && !g.daily);
   $('#copyDaily').hidden=!(!paused && g.daily);
   $('#copyDaily').textContent='复制每日战报';
@@ -727,6 +760,7 @@ function showStatus(state) {
   $('#statusNote').textContent=cleared?'保留装备和成长，进入冷库前恢复全部生命。':
     retryChapter && g.route?'重试回到本幕开始，撤销本幕购买与奖励。':
     retryChapter?'重试将回到'+chapter+'整备前，可重新选择强化。返回菜单会结束本局。':
+    paused && g.endless?'现在离开会按当前进度结算铜牌与最高波次。':
     g.endless?'无尽狂潮止步于第 '+(18+g.endlessWave)+' 波。':
     won?(g.rush?'首领连战 4/4 全部击破':g.route?'三幕完成　/　18 关全部通过':'三章完成　/　30 关全部通过'):'';
 }
@@ -755,8 +789,8 @@ async function fullscreen() {
 }
 document.addEventListener('fullscreenchange',()=>$('#full').classList.toggle('toggle',!!document.fullscreenElement));
 $('#start').onclick=()=>selectTape(false);
-$('#archiveBtn').onclick=()=>openArchive('tapes');
-$('#closeArchive').onclick=menu;
+$('#archiveBtn').onclick=()=>openArchive('tapes',menu);
+$('#closeArchive').onclick=()=>archiveBack();
 $('#rushBtn').onclick=()=>selectTape(true);
 $('#dailyBtn').onclick=()=>{ if (!$('#start').disabled) { startDaily(); showAct(); } };
 $('#endlessBtn').onclick=()=>{ startEndless(); openCamp(); };
@@ -775,7 +809,11 @@ $('#atlas').onclick=()=>info(true);
 $('#mute').onclick=mute; $('#full').onclick=fullscreen;
 $('#rotate').onclick=toggleLandscape;
 $('.close').onclick=menu;
-$('#shade').onclick=e=>{ if ((mode==='info' || mode==='archive') && e.target===$('#shade')) menu(); };
+$('#shade').onclick=e=>{
+  if (e.target!==$('#shade')) return;
+  if (mode==='info') menu();
+  else if (mode==='archive') archiveBack();
+};
 $('#primary').onclick=()=>{
   if (mode==='pause') resume();
   else if (mode==='cleared') showStory('radio');
@@ -784,7 +822,11 @@ $('#primary').onclick=()=>{
   else start();
 };
 $('#home').onclick=menu;
-$('#retry').onclick=()=>g.route?selectTape(g.rush):start();
+$('#retry').onclick=()=>{
+  leaveRun();
+  if (g.route) selectTape(g.rush);
+  else start();
+};
 window.addEventListener('pointerdown',e=>{
   sound.unlock();
   if (e.pointerType==='touch') setTouchMode(true);
@@ -959,7 +1001,7 @@ window.addEventListener('keydown',e=>{
   if(k==='KeyF') { fullscreen(); return; }
   if(mode==='camp') return;
   if (mode==='archive') {
-    if (k==='Escape') menu();
+    if (k==='Escape') archiveBack();
     return;
   }
   if (mode==='map' || mode==='event') {
@@ -1033,8 +1075,10 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+const art=[pier,hunter,seals,freezer,iceSeals,laboratory,mutants,labSeals,crew,tapes,yard];
+artTotal=art.length;
 showBest();
-Promise.all([pier,hunter,seals,freezer,iceSeals,laboratory,mutants,labSeals,crew,tapes,yard].map(img=>img.decode())).then(()=>{
+Promise.all(art.map(img=>img.decode().then(()=>{ artLoaded++; if (mode==='menu') showBest(); }))).then(()=>{
   prepareArt();
   $('#classic').disabled=$('#start').disabled=$('#archiveBtn').disabled=$('#rushBtn').disabled=$('#dailyBtn').disabled=false;
 }).catch(()=>{ $('#start').textContent='请检查图片文件'; });

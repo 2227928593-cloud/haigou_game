@@ -24,10 +24,10 @@
           <svg viewBox="0 0 20 20"><path d="M3 1h3v2h3v2h3v2h3v2h3v2h-3v2h-3v2H9v2H6v2H3z"/></svg>开始游戏
         </button>
         <div class="links">
-          <button id="archiveBtn" disabled>赤湾档案室</button>
-          <button id="rushBtn" disabled>首领连战</button>
-          <button id="dailyBtn" disabled>每日挑战</button>
-          <button id="classic" disabled>经典 30 关</button>
+          <button id="archiveBtn" disabled><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M1 3h7v2h11v12H1z M3 8v7h14V8z M7 10h6v2H7z"/></svg>赤湾档案室</button>
+          <button id="rushBtn" disabled><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M1 4h3v4h3V3h6v5h3V4h3v13H1z M4 12v2h12v-2z"/></svg>首领连战</button>
+          <button id="dailyBtn" disabled><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 1h3v2h8V1h3v2h2v15H1V3h2z M3 8v8h14V8z M5 10h4v4H5z"/></svg>每日挑战</button>
+          <button id="classic" disabled><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M1 4h18v12H1z M4 7v5h3V7z M13 7v5h3V7z M8 8h4v3H8z"/></svg>经典 30 关</button>
           <button id="guide">
             <svg viewBox="0 0 24 20"><path fill-rule="evenodd" d="M4 2h6v2h4V2h6v2h2v4h2v10h-4v-2h-2v-2H6v2H4v2H0V8h2V4h2z M6 5v2H4v2h2v2h2V9h2V7H8V5z M15 8v2h2V8z M18 5v2h2V5z"/></svg>操作说明
           </button>
@@ -100,13 +100,13 @@
         <div id="paths"></div>
       </article>
       <article id="selection" hidden>
-        <header><div><small>CHIWAN　/　1991.07.17</small><h1>选择录像带</h1></div><button id="backSelect">返回菜单</button></header>
+        <header><div><small>CHIWAN　/　1991.07.17</small><h1>选择录像带</h1></div><button id="backSelect" class="back">返回菜单</button></header>
         <div id="runMods"></div>
         <div id="tapes"></div>
         <footer>三幕 · 十八关　 /　 点选录像带开始　 /　 数字键 1 — 5</footer>
       </article>
       <article id="archive" hidden>
-        <header><div><small>CHIWAN ARCHIVE　/　127 号铜牌：<b id="medalCount">0</b></small><h1>赤湾档案室</h1></div><button id="closeArchive">返回菜单</button></header>
+        <header><div><small>CHIWAN ARCHIVE　/　127 号铜牌：<b id="medalCount">0</b></small><h1>赤湾档案室</h1></div><button id="closeArchive" class="back">返回菜单</button></header>
         <div id="archiveTabs"></div>
         <div id="archiveBody"></div>
       </article>
@@ -215,10 +215,12 @@
         <div id="loadout" class="kit"></div>
         <div id="statusNote"></div>
         <button class="paint" id="primary"></button>
+        <div class="minors">
         <button class="minor" id="endlessBtn" hidden>留守海岸 · 无尽狂潮</button>
         <button class="minor" id="copyDaily" hidden>复制每日战报</button>
         <button class="minor" id="retry">重新开始</button>
         <button class="minor" id="home">返回主菜单</button>
+        </div>
       </article>
     </section>
     <div id="itemInfo" role="dialog" aria-label="道具详情" hidden></div>

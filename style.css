@@ -653,3 +653,133 @@ i.loot.field { background-image:url(field-items.png); background-size:400% 300% 
   #status #result { font-size:13px; line-height:1.4 }
   #status .minor { padding:6px 12px }
 }
+
+/* Interface polish: shared surfaces, status tally, route art, archive meters */
+#shade, #archiveBody, .kitRow, #stock { scrollbar-color:#716992 transparent }
+#shade { background:radial-gradient(ellipse at 50% 38%,#130a2ec4,#030116ec) }
+#shade { overflow-x:hidden }
+#shade > article { animation:rise .2s ease-out }
+#shade > #story { animation:tune .22s steps(3) }
+/* Slide only: a throttled frame must never leave a panel half transparent. */
+@keyframes rise { from { transform:translateY(-10px) } }
+.paint:disabled { cursor:progress; filter:grayscale(.75) brightness(.72) }
+
+.links { gap:.55cqw }
+.links button { gap:.5em; padding:.5em 0; background:#0c0620d9; border:1px solid #5b5076; border-bottom:.2cqw solid #82759c }
+.links svg { color:var(--ice); width:1.1em; height:1.1em }
+.links button:is(:hover,:focus-visible) { background:#2a1838 }
+.links button:is(:hover,:focus-visible) svg { color:inherit }
+.links button:disabled { opacity:.5; cursor:progress; transform:none; color:inherit; border-color:#5b5076 }
+#best { display:flex; flex-wrap:wrap; justify-content:center; gap:.4em .5em }
+#best span { padding:.2em .7em; background:#0c0620cc; border-left:2px solid var(--sun) }
+
+.back { flex:none; padding:.5em 1em!important; border:1px solid #6b608b; background:#1b1834 }
+.back:is(:hover,:focus-visible) { border-color:var(--sun); background:#2d2542 }
+@container (min-width:961px) {
+  /* Clear the settings, sound and fullscreen icons in the top corner, no further. */
+  #selection header { padding-right:7.5cqw }
+  #archive header { padding-right:0 }
+  /* Text scales with the screen, so the panels have to as well. */
+  #selection { width:91cqw; padding-block:1.4cqw }
+  #routes { width:82cqw }
+  #archive { width:87.5cqw }
+  .portrait { height:13cqw }
+  #tapes { margin:.9cqw 0 }
+  #status h1 { font-size:5.2cqw; margin:.2cqw 0 1.5cqw }
+  #camp h1 { font-size:3.1cqw; margin-bottom:1.1cqw }
+  #depart { margin-top:1cqw }
+}
+
+#tapes button { transition:transform .14s,border-color .14s,box-shadow .14s }
+#tapes button:is(:focus-visible,:hover) { box-shadow:0 .6cqw 1.6cqw -.5cqw var(--tint),0 4px #030315 }
+#tapes button.locked { opacity:1; filter:none }
+#tapes button.locked .portrait { filter:saturate(.3) brightness(.62) }
+#tapes button.locked .tapeLabel { background:color-mix(in srgb,var(--tint) 46%,#2a2540); color:#fff6db }
+#tapes button.locked .tapeText { color:#c5bed3 }
+#tapes button.locked .tapeFoot { display:grid; gap:.3em; color:#d0c8df }
+#tapes button.locked .tapeFoot span:last-child { color:var(--sun) }
+.tapeText b { color:#fff6db }
+
+#paths button { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start }
+#paths button:has(.loot) { display:block }
+#paths button i:not(.loot) { position:relative; inset:auto; flex:none; height:6.6cqw; margin:-1.1em -1.4em .8em; opacity:.92; border-bottom:2px solid #53526b; box-shadow:inset 0 -2.6cqw 2.2cqw -1cqw #1b1b35; transition:filter .15s }
+#paths button[data-path="ship"] i:not(.loot) { filter:hue-rotate(-75deg) saturate(.8) }
+#paths button:hover i:not(.loot) { filter:brightness(1.25) }
+#paths button :is(b,strong) { text-wrap:balance }
+#paths.three button b { font-size:1.22em }
+#harbor { margin-top:1cqw }
+
+#status { padding:1.8cqw 2.4cqw 1.6cqw; background:linear-gradient(150deg,#1b1434f2,#090820f7); border-top:.3cqw solid var(--red); box-shadow:0 .46cqw #050316,inset 0 0 0 1px #453b5e }
+#result { width:100%; margin-bottom:1.2cqw; white-space:normal }
+.tally { display:grid; grid-template-columns:1.5fr repeat(5,1fr); gap:1px; background:#4a4166; border:1px solid #4a4166 }
+.tally div { display:grid; gap:.1em; padding:.5em .3em; background:#15112b }
+.tally span { font-size:max(10px,.95cqw); line-height:1.3; color:#bdb6d2 }
+.tally b { font:italic 900 max(15px,1.65cqw)/1.2 Consolas,monospace; color:var(--ice); white-space:nowrap }
+.tally div:first-child b { color:var(--sun) }
+.tally .record { background:#4b1a35 }
+.tally .record span { color:var(--sun) }
+#result p { margin:.6em 0 0; font-size:max(13px,1.3cqw); line-height:1.55; color:#f0e9f5 }
+#result .medals { color:var(--sun) }
+#result .daily { color:var(--ice); font-size:max(12px,1.12cqw) }
+.minors { display:flex; flex-wrap:wrap; justify-content:center; gap:.8em }
+.minor { font-size:max(13px,1.25cqw); letter-spacing:.06em; padding:.5em 1.1em; border:1px solid #6b608b; background:#1b1834 }
+.minor:is(:hover,:focus-visible) { border-color:var(--sun); background:#2d2542 }
+
+.choice { animation:rise .24s ease-out backwards }
+.choice:nth-child(2) { animation-delay:.05s }
+.choice:nth-child(3) { animation-delay:.1s }
+
+#wallet { display:flex; align-items:center; gap:.45em; color:var(--sun) }
+#wallet:before { content:""; width:.95em; height:.95em; border-radius:50%; background:var(--sun); box-shadow:inset 0 0 0 .15em #d47e14,0 .12em #7a3d10 }
+.statRow.zero { color:#a79fbd }
+#camp .statRow.zero strong { color:#7b7396 }
+#camp #stock.offers .stockRow { transition:border-color .14s,background .14s }
+#camp #stock.offers .stockRow:not(.empty):not(.locked):hover { border-color:#8f7fb5; background:#2a2346 }
+
+.archCard { transition:border-color .14s }
+.archCard:hover { border-color:#7a719c }
+.pips { display:flex; gap:4px }
+.pips i { flex:1; max-width:34px; height:6px; background:#332d4d }
+.pips .on { background:var(--sun) }
+.meter { display:block; height:5px; background:#332d4d }
+.meter i { display:block; height:100%; background:var(--ice) }
+
+@container (max-width:960px) {
+  #status { padding:14px 16px }
+  .minor { min-height:40px }
+}
+@container (max-height:480px) and (min-width:520px) {
+  #selection header, #archive header { padding-right:128px }
+  #selection { padding-block:5px }
+  #selection header h1 { margin:0 }
+  #runMods { margin-top:.3em; padding-block:.3em }
+  #tapes { grid-template-columns:repeat(5,1fr); margin:6px 0 }
+  #paths.three { grid-template-columns:repeat(3,1fr) }
+  #status #primary { height:40px }
+  #status #loadout { margin-bottom:4px }
+  #paths button i:not(.loot) { height:34px; margin:-7px -11px 5px }
+  #paths.three button i:not(.loot) { margin:-7px -7px 5px }
+  #status { width:min(94%,620px); padding:8px 14px }
+  #status h1 { font-size:28px; margin:2px 0 6px }
+  .tally div { padding:3px }
+  #result p { margin-top:4px }
+  .minor { min-height:32px }
+  #camp h1 { font-size:18px; margin:0 0 4px }
+  #camp .campPanels section { padding-block:5px }
+  #camp #depart { height:34px; margin-top:3px }
+}
+@container (max-width:520px) {
+  .tally { grid-template-columns:repeat(3,1fr) }
+  #paths button i:not(.loot) { height:64px }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *:before, *:after { animation:none!important; transition:none!important }
+}
+/* Rotated by CSS: vw is the short side here, so size from the rotated parent. */
+body.force-landscape :is(#selection,#routes,#archive) { width:96% }
+body.force-landscape :is(#selection,#archive) header { padding-right:178px }
+body.force-landscape #selection footer { display:none }
+body.force-landscape #archiveBody { max-height:50vw }
+@media (max-height:480px) and (orientation:landscape) {
+  #archiveBody { max-height:52vh }
+}
