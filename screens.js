@@ -580,10 +580,12 @@ function renderCamp() {
 
 /* Pause, death, chapter clear and victory */
 function recordBest() {
-  if (g.score<=best) return false;
-  best=g.score;
-  try { localStorage.setItem('blood-tide-best',String(best)); } catch {}
-  return true;
+  // Endless saves the score after every wave, so the run remembers that it set the record.
+  if (g.score>best) {
+    best=g.score; g.newBest=true;
+    try { localStorage.setItem('blood-tide-best',String(best)); } catch {}
+  }
+  return !!g.newBest;
 }
 const epilogues={
   chen:['老陈关掉广播，在静下来的岸边点起救援灯。','老陈松开最后一根缆绳，把幸存者送出港口。','老陈把 127 号渔船沉入外海，潮声第一次彻底安静。'],
